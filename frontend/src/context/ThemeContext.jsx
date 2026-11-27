@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 const ThemeContext = createContext();
 
@@ -43,22 +44,41 @@ export const ThemeProvider = ({ children }) => {
 
   useEffect(() => () => clearTimeout(transitionTimer.current), []);
 
-  const startTransition = useCallback(() => {
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
+  // Cambia el tema con un fundido único de toda la pantalla (View Transitions). Si el
+  // navegador no lo soporta o el usuario pidió menos movimiento, se aplica directo.
+  const changeTheme = useCallback((next) => {
+    if (next !== 'light' && next !== 'dark') return;
+    if (next === themeRef.current) return;
+
+    const apply = () => {
+      flushSync(() => setThemeState(next));
+      applyTheme(next);
+    };
+
+    const root = window.document.documentElement;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (typeof document.startViewTransition === 'function' && !reduceMotion) {
+      root.classList.add('theme-switching');
+      const transition = document.startViewTransition(apply);
+      transition.finished.finally(() => root.classList.remove('theme-switching'));
+      return;
+    }
+
     setIsTransitioning(true);
     clearTimeout(transitionTimer.current);
     transitionTimer.current = setTimeout(() => setIsTransitioning(false), 300);
+    apply();
   }, []);
 
-  const setTheme = useCallback((newTheme) => {
-    if (newTheme !== 'light' && newTheme !== 'dark') return;
-    startTransition();
-    setThemeState(newTheme);
-  }, [startTransition]);
+  const setTheme = changeTheme;
 
   const toggleTheme = useCallback(() => {
-    startTransition();
-    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, [startTransition]);
+    changeTheme(themeRef.current === 'dark' ? 'light' : 'dark');
+  }, [changeTheme]);
 
   const value = {
     theme,
