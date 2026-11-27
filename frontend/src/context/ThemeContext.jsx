@@ -10,15 +10,20 @@ export const useTheme = () => {
   return context;
 };
 
-// Función para obtener el tema inicial antes del render
-// Siempre forzar modo claro
 const getInitialTheme = () => {
+  try {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'dark' || saved === 'light') {
+      return saved;
+    }
+  } catch (e) {
+    // localStorage no disponible
+  }
   return 'light';
 };
 
-// Aplicar tema inmediatamente antes del render para prevenir flash
 const applyThemeImmediately = () => {
-  const theme = 'light'; // Siempre modo claro
+  const theme = getInitialTheme();
   const root = window.document.documentElement;
   root.classList.remove('light', 'dark');
   root.classList.add(theme);
@@ -26,31 +31,43 @@ const applyThemeImmediately = () => {
 };
 
 export const ThemeProvider = ({ children }) => {
-  // Siempre forzar modo claro
-  const [theme] = useState('light');
-  const [isTransitioning] = useState(false);
+  const [theme, setThemeState] = useState('light');
+  const [isTransitioning, setIsTransitioning] = useState(false);
 
   useEffect(() => {
-    // Aplicar clase al HTML - siempre modo claro
-    const root = window.document.documentElement;
-    root.classList.remove('light', 'dark');
-    root.classList.add('light');
-    
-    // Guardar en localStorage
-    localStorage.setItem('theme', 'light');
+    const initialTheme = getInitialTheme();
+    setThemeState(initialTheme);
+    applyThemeImmediately();
   }, []);
 
-  // No hay toggleTheme - siempre modo claro
+  const setTheme = (newTheme) => {
+    if (newTheme !== 'dark' && newTheme !== 'light') return;
+    setIsTransitioning(true);
+    setThemeState(newTheme);
+
+    const root = window.document.documentElement;
+    root.classList.remove('light', 'dark');
+    root.classList.add(newTheme);
+
+    try {
+      localStorage.setItem('theme', newTheme);
+    } catch (e) {
+      // localStorage no disponible
+    }
+
+    setTimeout(() => setIsTransitioning(false), 300);
+  };
+
   const toggleTheme = () => {
-    // No hacer nada - siempre modo claro
+    setTheme(theme === 'light' ? 'dark' : 'light');
   };
 
   const value = {
-    theme: 'light',
-    setTheme: () => {}, // No hacer nada
+    theme,
+    setTheme,
     toggleTheme,
-    isDark: false,
-    isTransitioning: false
+    isDark: theme === 'dark',
+    isTransitioning
   };
 
   return (
