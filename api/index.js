@@ -1225,6 +1225,19 @@ app.post('/api/pagos/generar-cuotas', authenticateToken, requireStaff, async (re
   }
 });
 
+// Un cliente solo se elimina cuando no le queda ningún pago pendiente en ninguno de sus
+// autos (ni otro auto asignado que todavía no esté vendido), sin importar cuántos tenga.
+const clienteTienePendientes = async (clienteId) => {
+  const cuotasPendientes = await prisma.pago.count({
+    where: { estado: { not: 'pagado' }, auto: { clienteId } }
+  });
+  if (cuotasPendientes > 0) return true;
+  const autosSinCerrar = await prisma.auto.count({
+    where: { clienteId, estado: { notIn: ['vendido', 'pagado'] } }
+  });
+  return autosSinCerrar > 0;
+};
+
 app.put('/api/pagos/:id/registrar-pago', authenticateToken, requireStaff, async (req, res) => {
   try {
     const pago = await prisma.pago.update({
@@ -1260,8 +1273,8 @@ app.put('/api/pagos/:id/registrar-pago', authenticateToken, requireStaff, async 
         });
         console.log('✅ Auto marcado como vendido');
 
-        // 2. Eliminar cliente y su usuario asociado
-        if (auto.clienteId) {
+        // 2. Eliminar cliente y su usuario solo si no le quedan pagos pendientes
+        if (auto.clienteId && !(await clienteTienePendientes(auto.clienteId))) {
           // Eliminar usuario del cliente si existe
           const usuario = await prisma.usuario.findFirst({
             where: { clienteId: auto.clienteId }
@@ -1432,8 +1445,8 @@ app.put('/api/pagos/:id', authenticateToken, async (req, res) => {
           });
           console.log('✅ Auto marcado como vendido');
 
-          // 2. Eliminar cliente y su usuario asociado
-          if (auto.clienteId) {
+          // 2. Eliminar cliente y su usuario solo si no le quedan pagos pendientes
+          if (auto.clienteId && !(await clienteTienePendientes(auto.clienteId))) {
             // Eliminar usuario del cliente si existe
             const usuario = await prisma.usuario.findFirst({
               where: { clienteId: auto.clienteId }
@@ -1851,8 +1864,8 @@ app.put('/api/comprobantes/:id/estado', authenticateToken, requireStaff, async (
           });
           console.log('✅ Auto marcado como vendido');
 
-          // 2. Eliminar cliente y su usuario asociado
-          if (auto.clienteId) {
+          // 2. Eliminar cliente y su usuario solo si no le quedan pagos pendientes
+          if (auto.clienteId && !(await clienteTienePendientes(auto.clienteId))) {
             // Eliminar usuario del cliente si existe
             const usuario = await prisma.usuario.findFirst({
               where: { clienteId: auto.clienteId }
