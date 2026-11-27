@@ -58,19 +58,11 @@
     <script>
       // Ejecutar ANTES de que el DOM se cargue para prevenir flash
       (function () {
-        // Obtener tema guardado o preferencia del sistema
-        const savedTheme = localStorage.getItem("theme");
-        let theme = savedTheme;
-
-        if (!theme) {
-          // Detectar preferencia del sistema
-          const prefersDark =
-            window.matchMedia &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches;
-          theme = prefersDark ? "dark" : "light";
-        }
-
-        // Aplicar tema INMEDIATAMENTE al HTML
+        // Tema guardado por el usuario; por defecto claro
+        let theme = "light";
+        try {
+          if (localStorage.getItem("theme") === "dark") theme = "dark";
+        } catch (e) {}
         document.documentElement.classList.add(theme);
 
         // Agregar estilo inline para transiciones suaves

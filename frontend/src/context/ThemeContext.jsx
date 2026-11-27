@@ -1,6 +1,8 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 const ThemeContext = createContext();
+
+const STORAGE_KEY = 'theme';
 
 export const useTheme = () => {
   const context = useContext(ThemeContext);
@@ -10,57 +12,53 @@ export const useTheme = () => {
   return context;
 };
 
-const getInitialTheme = () => {
+// Por defecto la app es clara; solo es oscura si el usuario lo eligió.
+const readSavedTheme = () => {
   try {
-    const saved = localStorage.getItem('theme');
-    if (saved === 'dark' || saved === 'light') {
-      return saved;
-    }
-  } catch (e) {
-    // localStorage no disponible
+    return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
   }
-  return 'light';
 };
 
-const applyThemeImmediately = () => {
-  const theme = getInitialTheme();
+const applyTheme = (theme) => {
   const root = window.document.documentElement;
   root.classList.remove('light', 'dark');
   root.classList.add(theme);
-  return theme;
 };
 
 export const ThemeProvider = ({ children }) => {
-  const [theme, setThemeState] = useState('light');
+  const [theme, setThemeState] = useState(readSavedTheme);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const transitionTimer = useRef(null);
 
   useEffect(() => {
-    const initialTheme = getInitialTheme();
-    setThemeState(initialTheme);
-    applyThemeImmediately();
+    applyTheme(theme);
+    try {
+      localStorage.setItem(STORAGE_KEY, theme);
+    } catch {
+      // localStorage no disponible: el tema solo dura la sesión
+    }
+  }, [theme]);
+
+  useEffect(() => () => clearTimeout(transitionTimer.current), []);
+
+  const startTransition = useCallback(() => {
+    setIsTransitioning(true);
+    clearTimeout(transitionTimer.current);
+    transitionTimer.current = setTimeout(() => setIsTransitioning(false), 300);
   }, []);
 
-  const setTheme = (newTheme) => {
-    if (newTheme !== 'dark' && newTheme !== 'light') return;
-    setIsTransitioning(true);
+  const setTheme = useCallback((newTheme) => {
+    if (newTheme !== 'light' && newTheme !== 'dark') return;
+    startTransition();
     setThemeState(newTheme);
+  }, [startTransition]);
 
-    const root = window.document.documentElement;
-    root.classList.remove('light', 'dark');
-    root.classList.add(newTheme);
-
-    try {
-      localStorage.setItem('theme', newTheme);
-    } catch (e) {
-      // localStorage no disponible
-    }
-
-    setTimeout(() => setIsTransitioning(false), 300);
-  };
-
-  const toggleTheme = () => {
-    setTheme(theme === 'light' ? 'dark' : 'light');
-  };
+  const toggleTheme = useCallback(() => {
+    startTransition();
+    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, [startTransition]);
 
   const value = {
     theme,

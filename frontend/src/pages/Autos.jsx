@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { autosService, clientesService } from '../services/apiServices';
-import { Car, Plus, Search, Edit2, Trash2, Eye, DollarSign, X } from 'lucide-react';
+import { Car, Plus, Search, Edit2, Trash2, Eye, DollarSign, X, Check } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { formatCurrency, formatPesos } from '../utils/format';
@@ -20,42 +20,80 @@ const Autos = () => {
   const [showAsignarCliente, setShowAsignarCliente] = useState(false);
   const [autoAsignarCliente, setAutoAsignarCliente] = useState(null);
   const [clienteAsignar, setClienteAsignar] = useState('');
-  const [asignarTab, setAsignarTab] = useState('agregar'); // 'crear' o 'agregar'
-  const [searchClienteNombre, setSearchClienteNombre] = useState('');
-  const [nuevoClienteForm, setNuevoClienteForm] = useState({ nombre: '', cedula: '', telefono: '', direccion: '', email: '' });
-  const [creamosNuevoCliente, setCreamosNuevoCliente] = useState(false);
+  const [asignarTab, setAsignarTab] = useState('existente'); // 'existente' | 'nuevo'
+  const [busquedaCliente, setBusquedaCliente] = useState('');
+  const [nuevoCliente, setNuevoCliente] = useState({ nombre: '', cedula: '', telefono: '', direccion: '', email: '' });
+  const [creandoCliente, setCreandoCliente] = useState(false);
   // Modal para ver detalles del auto
   const [showDetalles, setShowDetalles] = useState(false);
   const [autoDetalles, setAutoDetalles] = useState(null);
 
-  const abrirAsignarCliente = (auto) => {
-    setAutoAsignarCliente(auto);
+  const cerrarAsignarCliente = () => {
+    setShowAsignarCliente(false);
+    setAutoAsignarCliente(null);
     setClienteAsignar('');
+    setBusquedaCliente('');
+    setNuevoCliente({ nombre: '', cedula: '', telefono: '', direccion: '', email: '' });
+    setAsignarTab('existente');
+  };
+
+  const abrirAsignarCliente = (auto) => {
+    cerrarAsignarCliente();
+    setAutoAsignarCliente(auto);
     setShowAsignarCliente(true);
   };
+
+  // El PUT del backend pisa con null los campos que no se envían, por eso se mandan todos.
+  const asignarAutoACliente = (clienteId) =>
+    autosService.update(autoAsignarCliente.id, {
+      marca: autoAsignarCliente.marca,
+      modelo: autoAsignarCliente.modelo,
+      anio: autoAsignarCliente.anio,
+      matricula: autoAsignarCliente.matricula,
+      precio: autoAsignarCliente.precio,
+      estado: autoAsignarCliente.estado,
+      kilometraje: autoAsignarCliente.kilometraje,
+      color: autoAsignarCliente.color,
+      departamento: autoAsignarCliente.departamento,
+      tipoDocumento: autoAsignarCliente.tipoDocumento,
+      valorPatente: autoAsignarCliente.valorPatente,
+      escribana: autoAsignarCliente.escribana,
+      clienteId: parseInt(clienteId)
+    });
 
   const handleAsignarCliente = async (e) => {
     e.preventDefault();
     if (!clienteAsignar) return;
     try {
-      // Enviar todos los campos del auto, actualizando solo el clienteId
-      await autosService.update(autoAsignarCliente.id, {
-        marca: autoAsignarCliente.marca,
-        modelo: autoAsignarCliente.modelo,
-        anio: autoAsignarCliente.anio,
-        matricula: autoAsignarCliente.matricula,
-        precio: autoAsignarCliente.precio,
-        estado: autoAsignarCliente.estado,
-        clienteId: parseInt(clienteAsignar)
-      });
+      await asignarAutoACliente(clienteAsignar);
       showToast('Cliente asignado exitosamente', 'success');
-      setShowAsignarCliente(false);
-      setAutoAsignarCliente(null);
-      setClienteAsignar('');
+      cerrarAsignarCliente();
       await loadData();
     } catch (error) {
       showToast(error.message || error.response?.data?.error || 'Error al asignar cliente', 'error');
     }
+  };
+
+  const handleCrearYAsignarCliente = async (e) => {
+    e.preventDefault();
+    setCreandoCliente(true);
+    let creado;
+    try {
+      creado = await clientesService.create(nuevoCliente);
+    } catch (error) {
+      showToast(error.response?.data?.error || error.message || 'Error al crear el cliente', 'error');
+      setCreandoCliente(false);
+      return;
+    }
+    try {
+      await asignarAutoACliente(creado.id);
+      showToast('Cliente creado y asignado al vehículo', 'success');
+    } catch (error) {
+      showToast('El cliente se creó, pero no se pudo asignar el vehículo. Asignalo desde la lista.', 'error');
+    }
+    setCreandoCliente(false);
+    cerrarAsignarCliente();
+    await loadData();
   };
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, autoId: null });
   const [formData, setFormData] = useState({
@@ -90,17 +128,13 @@ const Autos = () => {
     }
   };
 
-  // Obtener todos los clientes con información de financiaciones
-  // Ahora un cliente puede tener múltiples autos con múltiples financiaciones
-  const getClientesDisponibles = () => {
-    return clientes.map(cliente => {
-      const autoConFinanciacion = cliente.autos ? cliente.autos.filter(a => a.estado === 'financiado').length : 0;
-      return {
-        ...cliente,
-        financiacionesActivas: autoConFinanciacion
-      };
-    });
-  };
+  // Un cliente puede tener varios vehículos y financiaciones: se listan todos,
+  // indicando cuántas financiaciones tiene en curso.
+  const getClientesDisponibles = () =>
+    clientes.map(cliente => ({
+      ...cliente,
+      financiacionesActivas: (cliente.autos || []).filter(a => a.estado === 'financiado').length
+    }));
 
   const handleSearch = async () => {
     try {
@@ -299,34 +333,34 @@ const Autos = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-              <thead className="bg-gradient-to-r from-secondary-50 to-primary-50 dark:from-secondary-900/40 dark:to-primary-900/40 border-b-2 border-secondary-200 dark:border-secondary-700">
+              <thead className="bg-gray-50 dark:bg-gray-800">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                     Vehículo
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                     Matrícula
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                     Año
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                     Precio
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                     Cliente
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                     Estado
                   </th>
-                  <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                     Acciones
                   </th>
                 </tr>
               </thead>
               <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                 {filteredAutos.map((auto) => (
-                  <tr key={auto.id} className="hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors duration-150">
+                  <tr key={auto.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                     <td className="px-6 py-4">
                       <div className="flex items-center">
                         <div className="flex-shrink-0 h-10 w-10 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center">
@@ -351,7 +385,16 @@ const Autos = () => {
                       {formatCurrency(auto.precio)}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                      {auto.cliente ? auto.cliente.nombre : '-'}
+                      {auto.cliente ? auto.cliente.nombre : (
+                        <button
+                          onClick={() => abrirAsignarCliente(auto)}
+                          title="Asignar cliente a este vehículo"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white text-xs font-medium"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Asignar
+                        </button>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <span className={getEstadoBadge(auto.estado)}>
@@ -376,17 +419,6 @@ const Autos = () => {
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
-                        {/* Botón VISIBLE para asignar cliente */}
-                        {!auto.cliente && (
-                          <button
-                            onClick={() => abrirAsignarCliente(auto)}
-                            className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium text-xs transition-all duration-200 flex items-center gap-1.5 hover:shadow-md"
-                            title="Asignar cliente a este vehículo"
-                          >
-                            <Plus className="w-4 h-4" />
-                            <span>Asignar</span>
-                          </button>
-                        )}
                         <button
                           onClick={() => handleDelete(auto.id)}
                           className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
@@ -505,13 +537,11 @@ const Autos = () => {
       {/* Modal de formulario */}
       {showModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-black/50 dark:bg-black/70 flex items-start md:items-center justify-center p-2 md:p-4 min-h-screen">
-          <div className="bg-white dark:bg-gray-800 rounded-xl max-w-2xl w-full my-4 md:my-0 max-h-[calc(100vh-2rem)] overflow-y-auto border border-gray-300 dark:border-gray-700 overflow-hidden">
-            <div className="bg-gradient-to-r from-secondary-600 to-primary-600 dark:from-secondary-700 dark:to-primary-700 px-4 md:px-6 py-4 md:py-5">
-              <h2 className="text-lg md:text-xl font-bold text-white">
+          <div className="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full my-4 md:my-0 max-h-[calc(100vh-2rem)] overflow-y-auto border border-gray-300 dark:border-gray-700">
+            <div className="p-4 md:p-6">
+              <h2 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white mb-4 md:mb-6">
                 {editingAuto ? 'Editar Auto' : 'Nuevo Auto'}
               </h2>
-            </div>
-            <div className="p-4 md:p-6">
               
               <form onSubmit={handleSubmit} className="space-y-3 md:space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
@@ -618,13 +648,10 @@ const Autos = () => {
                           <option value="">Sin cliente asignado</option>
                           {getClientesDisponibles().map((cliente) => (
                             <option key={cliente.id} value={cliente.id}>
-                              {cliente.nombre} - {cliente.cedula}
+                              {cliente.nombre} - {cliente.cedula}{cliente.financiacionesActivas > 0 ? ` (${cliente.financiacionesActivas} financiación${cliente.financiacionesActivas > 1 ? 'es' : ''} en curso)` : ''}
                             </option>
                           ))}
                         </select>
-                        <p className="text-[10px] md:text-xs text-blue-600 dark:text-blue-400 mt-1">
-                          ✅ Un cliente puede tener múltiples autos y financiaciones
-                        </p>
                       </>
                     )}
                   </div>
@@ -729,252 +756,220 @@ const Autos = () => {
         </div>
       )}
 
-      {/* Modal CON TABS para asignar cliente (mobile y desktop) */}
+      {/* Modal para asignar cliente (mobile y desktop) */}
       {showAsignarCliente && autoAsignarCliente && (
-        <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-black/60 dark:bg-black/80 flex items-center justify-center p-4 min-h-screen">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-3xl w-full border-3 border-green-500 dark:border-green-600 overflow-hidden shadow-2xl">
-            {/* Header */}
-            <div className="bg-gradient-to-r from-secondary-600 to-primary-600 dark:from-secondary-700 dark:to-primary-700 px-6 md:px-8 py-6">
-              <h2 className="text-2xl md:text-3xl font-bold text-white mb-2">
-                📋 Asignar Cliente al Vehículo
-              </h2>
-              <p className="text-secondary-100 text-base md:text-lg">
-                🚗 {autoAsignarCliente.marca} {autoAsignarCliente.modelo}
-              </p>
-            </div>
-
-            {/* TABS */}
-            <div className="border-b-2 border-gray-200 dark:border-gray-700 flex">
-              <button
-                onClick={() => { setAsignarTab('agregar'); setSearchClienteNombre(''); }}
-                className={`flex-1 py-4 px-4 font-bold text-base transition-all ${
-                  asignarTab === 'agregar'
-                    ? 'border-b-4 border-secondary-500 text-secondary-700 dark:text-secondary-400 bg-secondary-50 dark:bg-secondary-900/20'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50'
-                }`}
-              >
-                👥 Agregar Auto a Cliente Existente
-              </button>
-              <button
-                onClick={() => { setAsignarTab('crear'); setNuevoClienteForm({ nombre: '', cedula: '', telefono: '', direccion: '', email: '' }); }}
-                className={`flex-1 py-4 px-4 font-bold text-base transition-all ${
-                  asignarTab === 'crear'
-                    ? 'border-b-4 border-secondary-500 text-secondary-700 dark:text-secondary-400 bg-secondary-50 dark:bg-secondary-900/20'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50'
-                }`}
-              >
-                ➕ Crear Cliente Nuevo
-              </button>
-            </div>
-
-            {/* CONTENIDO POR TAB */}
-            <div className="p-6 md:p-8 max-h-[70vh] overflow-y-auto">
-              {/* TAB: AGREGAR A CLIENTE */}
-              {asignarTab === 'agregar' && (
-                <div className="space-y-6">
-                  <p className="text-lg text-gray-700 dark:text-gray-300 font-medium">
-                    Busca y selecciona un cliente para este vehículo
+        <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-black/50 dark:bg-black/70 flex items-start md:items-center justify-center p-2 md:p-4 min-h-screen">
+          <div className="bg-white dark:bg-gray-800 rounded-lg max-w-lg w-full my-4 md:my-0 max-h-[calc(100vh-2rem)] overflow-y-auto border border-gray-300 dark:border-gray-700">
+            <div className="p-4 md:p-6">
+              <div className="flex items-start justify-between mb-3 md:mb-4">
+                <div>
+                  <h2 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white">
+                    Asignar Cliente
+                  </h2>
+                  <p className="text-xs md:text-sm text-gray-600 dark:text-gray-400 mt-1">
+                    Auto: {autoAsignarCliente.marca} {autoAsignarCliente.modelo}
                   </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={cerrarAsignarCliente}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                >
+                  <X className="w-5 h-5 md:w-6 md:h-6" />
+                </button>
+              </div>
 
-                  {/* Buscador */}
+              <div className="grid grid-cols-2 gap-2 md:gap-3 mb-4 md:mb-5">
+                <button
+                  type="button"
+                  onClick={() => setAsignarTab('nuevo')}
+                  className={`btn text-sm md:text-base py-2.5 ${asignarTab === 'nuevo' ? 'btn-primary' : 'btn-secondary'}`}
+                >
+                  Crear cliente nuevo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAsignarTab('existente')}
+                  className={`btn text-sm md:text-base py-2.5 ${asignarTab === 'existente' ? 'btn-primary' : 'btn-secondary'}`}
+                >
+                  Agregar auto a cliente
+                </button>
+              </div>
+
+              {asignarTab === 'existente' ? (
+                <form onSubmit={handleAsignarCliente} className="space-y-3 md:space-y-4">
                   <div className="relative">
-                    <Search className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4 md:w-5 md:h-5" />
                     <input
                       type="text"
-                      placeholder="Busca por nombre del cliente..."
-                      value={searchClienteNombre}
-                      onChange={(e) => setSearchClienteNombre(e.target.value)}
-                      className="input w-full pl-12 text-base md:text-lg p-4 border-2 focus:border-green-500"
-                      autoFocus
+                      placeholder="Buscar cliente por nombre..."
+                      value={busquedaCliente}
+                      onChange={(e) => setBusquedaCliente(e.target.value)}
+                      className="input pl-9 md:pl-10 text-sm md:text-base"
                     />
                   </div>
 
-                  {/* Lista de clientes */}
-                  <div className="border-2 border-gray-200 dark:border-gray-700 rounded-lg max-h-96 overflow-y-auto">
-                    {clientes
-                      .filter(c => !searchClienteNombre || c.nombre.toLowerCase().includes(searchClienteNombre.toLowerCase()))
-                      .map(cliente => (
-                        <button
-                          key={cliente.id}
-                          onClick={() => {
-                            setClienteAsignar(cliente.id);
-                          }}
-                          className="w-full p-4 border-b border-gray-200 dark:border-gray-700 hover:bg-green-50 dark:hover:bg-green-900/20 transition-all text-left"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <p className="font-bold text-gray-900 dark:text-white text-base">
+                  <div className="border border-gray-200 dark:border-gray-700 rounded-lg max-h-64 overflow-y-auto divide-y divide-gray-200 dark:divide-gray-700">
+                    {(() => {
+                      const termino = busquedaCliente.trim().toLowerCase();
+                      const lista = getClientesDisponibles().filter(c =>
+                        !termino || c.nombre.toLowerCase().includes(termino)
+                      );
+                      if (lista.length === 0) {
+                        return (
+                          <p className="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                            No hay clientes que coincidan
+                          </p>
+                        );
+                      }
+                      return lista.map(cliente => {
+                        const seleccionado = String(clienteAsignar) === String(cliente.id);
+                        return (
+                          <button
+                            type="button"
+                            key={cliente.id}
+                            onClick={() => setClienteAsignar(cliente.id)}
+                            className={`w-full text-left px-3 py-2.5 flex items-center justify-between gap-3 transition-colors ${
+                              seleccionado
+                                ? 'bg-primary-50 dark:bg-primary-900/30'
+                                : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
                                 {cliente.nombre}
                               </p>
-                              <p className="text-sm text-gray-600 dark:text-gray-400">
-                                CI: {cliente.cedula} | {cliente.telefono}
+                              <p className="text-xs text-gray-600 dark:text-gray-400">
+                                CI: {cliente.cedula}{cliente.telefono ? ` · ${cliente.telefono}` : ''}
                               </p>
                             </div>
-                            {cliente.autos && cliente.autos.filter(a => a.estado === 'financiado').length > 0 && (
-                              <div className="text-right">
-                                <p className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                                  ⚠️ {cliente.autos.filter(a => a.estado === 'financiado').length} en progreso
-                                </p>
-                              </div>
-                            )}
-                          </div>
-                        </button>
-                      ))}
-                    {clientes.filter(c => !searchClienteNombre || c.nombre.toLowerCase().includes(searchClienteNombre.toLowerCase())).length === 0 && (
-                      <div className="p-8 text-center text-gray-500 dark:text-gray-400">
-                        <p className="text-lg">No hay clientes que coincidan</p>
-                      </div>
-                    )}
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                              {cliente.financiacionesActivas > 0 && (
+                                <span className="text-xs font-medium text-yellow-700 dark:text-yellow-400">
+                                  {cliente.financiacionesActivas} en curso
+                                </span>
+                              )}
+                              {seleccionado && <Check className="w-4 h-4 text-primary-600 dark:text-primary-400" />}
+                            </div>
+                          </button>
+                        );
+                      });
+                    })()}
                   </div>
 
-                  <p className="text-sm text-gray-600 dark:text-gray-400 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                    ✅ Un cliente puede tener múltiples vehículos y financiaciones simultáneamente
+                  <p className="text-[10px] md:text-xs text-gray-500 dark:text-gray-400">
+                    Un cliente puede tener varios vehículos y financiaciones al mismo tiempo.
                   </p>
 
-                  {/* Botones */}
-                  <div className="flex gap-4">
-                    {clienteAsignar && (
-                      <button
-                        onClick={() => handleAsignarCliente({ preventDefault: () => {} })}
-                        className="btn btn-primary flex-1 py-4 text-base md:text-lg font-bold rounded-xl"
-                      >
-                        ✅ Asignar Este Cliente
-                      </button>
-                    )}
+                  <div className="flex gap-2 md:gap-3 pt-2 md:pt-4">
+                    <button
+                      type="submit"
+                      disabled={!clienteAsignar}
+                      className="btn btn-primary flex-1 text-sm md:text-base py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Asignar
+                    </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowAsignarCliente(false);
-                        setAutoAsignarCliente(null);
-                        setClienteAsignar('');
-                        setSearchClienteNombre('');
-                      }}
-                      className="btn btn-secondary flex-1 py-4 text-base md:text-lg font-bold rounded-xl"
+                      onClick={cerrarAsignarCliente}
+                      className="btn btn-secondary flex-1 text-sm md:text-base py-2.5"
                     >
-                      ❌ Cancelar
+                      Cancelar
                     </button>
                   </div>
-                </div>
-              )}
+                </form>
+              ) : (
+                <form onSubmit={handleCrearYAsignarCliente} className="space-y-3 md:space-y-4">
+                  <div>
+                    <label className="block text-xs md:text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 md:mb-2">
+                      Nombre Completo *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={nuevoCliente.nombre}
+                      onChange={(e) => setNuevoCliente({ ...nuevoCliente, nombre: e.target.value })}
+                      className="input text-sm md:text-base"
+                    />
+                  </div>
 
-              {/* TAB: CREAR CLIENTE */}
-              {asignarTab === 'crear' && (
-                <div className="space-y-6">
-                  <p className="text-lg text-gray-700 dark:text-gray-300 font-medium">
-                    Crea un nuevo cliente y asígnalo a este vehículo
-                  </p>
-
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      setCreamosNuevoCliente(true);
-                      try {
-                        const response = await clientesService.create(nuevoClienteForm);
-                        setClienteAsignar(response.id);
-                        await handleAsignarCliente({ preventDefault: () => {} }, response.id);
-                        setCreamosNuevoCliente(false);
-                        showToast('Cliente creado y asignado exitosamente', 'success');
-                        setShowAsignarCliente(false);
-                      } catch (error) {
-                        showToast(error.response?.data?.error || 'Error al crear cliente', 'error');
-                        setCreamosNuevoCliente(false);
-                      }
-                    }}
-                    className="space-y-4"
-                  >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
                     <div>
-                      <label className="block font-bold text-gray-900 dark:text-white mb-2">
-                        Nombre Completo *
+                      <label className="block text-xs md:text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 md:mb-2">
+                        Cédula *
                       </label>
                       <input
                         type="text"
                         required
-                        value={nuevoClienteForm.nombre}
-                        onChange={(e) => setNuevoClienteForm({ ...nuevoClienteForm, nombre: e.target.value })}
-                        className="input w-full text-base p-3 border-2"
-                        placeholder="Juan García"
-                        autoFocus
+                        value={nuevoCliente.cedula}
+                        onChange={(e) => {
+                          const value = e.target.value.replace(/\D/g, '');
+                          if (value.length <= 8) {
+                            setNuevoCliente({ ...nuevoCliente, cedula: value });
+                          }
+                        }}
+                        maxLength="8"
+                        pattern="[0-9]{8}"
+                        placeholder="Ej: 12345678"
+                        className="input text-sm md:text-base"
                       />
                     </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block font-bold text-gray-900 dark:text-white mb-2">
-                          Cédula *
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          maxLength="8"
-                          value={nuevoClienteForm.cedula}
-                          onChange={(e) => setNuevoClienteForm({ ...nuevoClienteForm, cedula: e.target.value.replace(/\D/g, '') })}
-                          className="input w-full text-base p-3 border-2"
-                          placeholder="12345678"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-gray-900 dark:text-white mb-2">
-                          Teléfono *
-                        </label>
-                        <input
-                          type="tel"
-                          required
-                          value={nuevoClienteForm.telefono}
-                          onChange={(e) => setNuevoClienteForm({ ...nuevoClienteForm, telefono: e.target.value })}
-                          className="input w-full text-base p-3 border-2"
-                          placeholder="098123456"
-                        />
-                      </div>
-                    </div>
-
                     <div>
-                      <label className="block font-bold text-gray-900 dark:text-white mb-2">
-                        Email
+                      <label className="block text-xs md:text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 md:mb-2">
+                        Teléfono *
                       </label>
                       <input
-                        type="email"
-                        value={nuevoClienteForm.email}
-                        onChange={(e) => setNuevoClienteForm({ ...nuevoClienteForm, email: e.target.value })}
-                        className="input w-full text-base p-3 border-2"
-                        placeholder="juan@ejemplo.com"
+                        type="tel"
+                        required
+                        value={nuevoCliente.telefono}
+                        onChange={(e) => setNuevoCliente({ ...nuevoCliente, telefono: e.target.value })}
+                        className="input text-sm md:text-base"
                       />
                     </div>
+                  </div>
 
-                    <div>
-                      <label className="block font-bold text-gray-900 dark:text-white mb-2">
-                        Dirección
-                      </label>
-                      <textarea
-                        value={nuevoClienteForm.direccion}
-                        onChange={(e) => setNuevoClienteForm({ ...nuevoClienteForm, direccion: e.target.value })}
-                        className="input w-full text-base p-3 border-2"
-                        rows="3"
-                        placeholder="Calle 123, Apto 4"
-                      />
-                    </div>
+                  <div>
+                    <label className="block text-xs md:text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 md:mb-2">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      value={nuevoCliente.email}
+                      onChange={(e) => setNuevoCliente({ ...nuevoCliente, email: e.target.value })}
+                      className="input text-sm md:text-base"
+                      placeholder="correo@ejemplo.com"
+                    />
+                  </div>
 
-                    <div className="flex gap-4 pt-4">
-                      <button
-                        type="submit"
-                        disabled={creamosNuevoCliente}
-                        className="btn btn-primary flex-1 py-4 text-base md:text-lg font-bold rounded-xl disabled:opacity-50"
-                      >
-                        {creamosNuevoCliente ? 'Creando...' : '➕ Crear Cliente y Asignar'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowAsignarCliente(false);
-                          setAutoAsignarCliente(null);
-                          setNuevoClienteForm({ nombre: '', cedula: '', telefono: '', direccion: '', email: '' });
-                        }}
-                        className="btn btn-secondary flex-1 py-4 text-base md:text-lg font-bold rounded-xl"
-                      >
-                        ❌ Cancelar
-                      </button>
-                    </div>
-                  </form>
-                </div>
+                  <div>
+                    <label className="block text-xs md:text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 md:mb-2">
+                      Dirección
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={nuevoCliente.direccion}
+                      onChange={(e) => setNuevoCliente({ ...nuevoCliente, direccion: e.target.value })}
+                      className="input text-sm md:text-base"
+                    />
+                  </div>
+
+                  <div className="flex gap-2 md:gap-3 pt-2 md:pt-4">
+                    <button
+                      type="submit"
+                      disabled={creandoCliente}
+                      className="btn btn-primary flex-1 text-sm md:text-base py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {creandoCliente ? 'Creando...' : 'Crear y Asignar'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cerrarAsignarCliente}
+                      className="btn btn-secondary flex-1 text-sm md:text-base py-2.5"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
               )}
             </div>
           </div>
@@ -984,22 +979,22 @@ const Autos = () => {
       {/* Modal de Detalles del Auto */}
       {showDetalles && autoDetalles && (
         <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-black/50 flex items-start md:items-center justify-center p-2 md:p-4 min-h-screen">
-          <div className="bg-white dark:bg-gray-800 rounded-xl max-w-3xl w-full max-h-[calc(100vh-2rem)] overflow-y-auto border border-gray-300 dark:border-gray-700 my-4 overflow-hidden">
-            <div className="bg-gradient-to-r from-blue-600 to-primary-600 dark:from-blue-700 dark:to-primary-700 px-4 md:px-6 py-4 md:py-5 flex items-center justify-between">
-              <h2 className="text-lg md:text-xl font-bold text-white">
-                Detalles del Vehículo
-              </h2>
-              <button
-                onClick={() => {
-                  setShowDetalles(false);
-                  setAutoDetalles(null);
-                }}
-                className="text-white/70 hover:text-white transition-colors"
-              >
-                <X className="w-5 h-5 md:w-6 md:h-6" />
-              </button>
-            </div>
+          <div className="bg-white dark:bg-gray-800 rounded-lg max-w-3xl w-full max-h-[calc(100vh-2rem)] overflow-y-auto border border-gray-300 dark:border-gray-700 my-4">
             <div className="p-4 md:p-6">
+              <div className="flex items-center justify-between mb-4 md:mb-6">
+                <h2 className="text-lg md:text-2xl font-bold text-gray-900 dark:text-white">
+                  Detalles del Vehículo
+                </h2>
+                <button
+                  onClick={() => {
+                    setShowDetalles(false);
+                    setAutoDetalles(null);
+                  }}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                >
+                  <X className="w-5 h-5 md:w-6 md:h-6" />
+                </button>
+              </div>
 
               <div className="space-y-4 md:space-y-6">
                 {/* Información Principal */}
