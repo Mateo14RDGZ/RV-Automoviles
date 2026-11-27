@@ -378,61 +378,14 @@ const Autos = () => {
                         </button>
                         {/* Botón VISIBLE para asignar cliente */}
                         {!auto.cliente && (
-                          <>
-                            <button
-                              onClick={() => abrirAsignarCliente(auto)}
-                              className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium text-xs transition-all duration-200 flex items-center gap-1.5 hover:shadow-md"
-                              title="Asignar cliente a este vehículo"
-                              style={{zIndex: 20}}
-                            >
-                              <Plus className="w-4 h-4" />
-                              <span>Asignar</span>
-                            </button>
-                            {showAsignarCliente && autoAsignarCliente && autoAsignarCliente.id === auto.id && (
-                              <div
-                                className="absolute right-0 mt-2 bg-white dark:bg-gray-800 border-2 border-green-500 dark:border-green-600 rounded-xl shadow-2xl p-6 z-50 min-w-[300px]"
-                                style={{top: '2.5rem'}}
-                                tabIndex={0}
-                                onBlur={(e) => {
-                                  const currentTarget = e.currentTarget;
-                                  setTimeout(() => {
-                                    if (!currentTarget.contains(document.activeElement)) {
-                                      setShowAsignarCliente(false);
-                                    }
-                                  }, 200);
-                                }}
-                              >
-                                <h2 className="text-lg font-bold mb-1 text-gray-900 dark:text-white">📋 Asignar Cliente</h2>
-                                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                                  Vehículo: <span className="font-semibold text-gray-900 dark:text-white">{autoAsignarCliente.marca} {autoAsignarCliente.modelo}</span>
-                                </p>
-                                <form onSubmit={handleAsignarCliente} className="space-y-4">
-                                  <div>
-                                    <label className="block text-sm font-bold text-gray-900 dark:text-white mb-2">Selecciona un cliente:</label>
-                                    <select
-                                      value={clienteAsignar}
-                                      onChange={e => setClienteAsignar(e.target.value)}
-                                      className="input w-full text-base p-3 border-2 focus:border-green-500"
-                                      required
-                                      autoFocus
-                                    >
-                                      <option value="">-- Elige un cliente --</option>
-                                      {getClientesDisponibles().map(cliente => (
-                                        <option key={cliente.id} value={cliente.id}>
-                                          {cliente.nombre} ({cliente.cedula})
-                                          {cliente.financiacionesActivas > 0 && ` - ${cliente.financiacionesActivas} financiación${cliente.financiacionesActivas > 1 ? 'es' : ''} en progreso`}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                  <div className="flex gap-3 pt-2">
-                                    <button type="submit" className="btn btn-primary flex-1 py-3 text-base font-bold">✅ Asignar</button>
-                                    <button type="button" className="btn btn-secondary flex-1 py-3 text-base font-bold" onClick={() => setShowAsignarCliente(false)}>❌ Cancelar</button>
-                                  </div>
-                                </form>
-                              </div>
-                            )}
-                          </>
+                          <button
+                            onClick={() => abrirAsignarCliente(auto)}
+                            className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium text-xs transition-all duration-200 flex items-center gap-1.5 hover:shadow-md"
+                            title="Asignar cliente a este vehículo"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>Asignar</span>
+                          </button>
                         )}
                         <button
                           onClick={() => handleDelete(auto.id)}
@@ -781,11 +734,11 @@ const Autos = () => {
         <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-black/60 dark:bg-black/80 flex items-center justify-center p-4 min-h-screen">
           <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-3xl w-full border-3 border-green-500 dark:border-green-600 overflow-hidden shadow-2xl">
             {/* Header */}
-            <div className="bg-gradient-to-r from-green-600 to-primary-600 dark:from-green-700 dark:to-primary-700 px-6 md:px-8 py-6">
+            <div className="bg-gradient-to-r from-secondary-600 to-primary-600 dark:from-secondary-700 dark:to-primary-700 px-6 md:px-8 py-6">
               <h2 className="text-2xl md:text-3xl font-bold text-white mb-2">
                 📋 Asignar Cliente al Vehículo
               </h2>
-              <p className="text-green-100 text-base md:text-lg">
+              <p className="text-secondary-100 text-base md:text-lg">
                 🚗 {autoAsignarCliente.marca} {autoAsignarCliente.modelo}
               </p>
             </div>
@@ -796,7 +749,7 @@ const Autos = () => {
                 onClick={() => { setAsignarTab('agregar'); setSearchClienteNombre(''); }}
                 className={`flex-1 py-4 px-4 font-bold text-base transition-all ${
                   asignarTab === 'agregar'
-                    ? 'border-b-4 border-green-500 text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20'
+                    ? 'border-b-4 border-secondary-500 text-secondary-700 dark:text-secondary-400 bg-secondary-50 dark:bg-secondary-900/20'
                     : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50'
                 }`}
               >
@@ -806,7 +759,7 @@ const Autos = () => {
                 onClick={() => { setAsignarTab('crear'); setNuevoClienteForm({ nombre: '', cedula: '', telefono: '', direccion: '', email: '' }); }}
                 className={`flex-1 py-4 px-4 font-bold text-base transition-all ${
                   asignarTab === 'crear'
-                    ? 'border-b-4 border-green-500 text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20'
+                    ? 'border-b-4 border-secondary-500 text-secondary-700 dark:text-secondary-400 bg-secondary-50 dark:bg-secondary-900/20'
                     : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50'
                 }`}
               >
