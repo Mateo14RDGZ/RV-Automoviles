@@ -1229,7 +1229,7 @@ const Pagos = () => {
                                         <button
                                           onClick={() => descargarRecibo(pago.id)}
                                           disabled={generandoRecibo}
-                                          className="btn btn-secondary btn-sm whitespace-nowrap text-xs px-3 py-1.5 flex items-center gap-1 disabled:opacity-50"
+                                          className="btn btn-secondary btn-sm whitespace-nowrap text-xs px-3 py-1.5 flex items-center gap-1 disabled:opacity-50 ml-auto"
                                           title="Descargar el recibo de esta cuota en PDF"
                                         >
                                           <FileText className="w-4 h-4" />
