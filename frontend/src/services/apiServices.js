@@ -142,8 +142,14 @@ export const comprobantesService = {
     return response.data;
   },
 
+  // Las listas se piden sin el contenido de los archivos (pesado); cada archivo se pide al abrirlo.
   getNotificaciones: async (params = {}) => {
-    const response = await api.get('/comprobantes/notificaciones', { params });
+    const response = await api.get('/comprobantes/notificaciones', { params: { ...params, sinArchivo: true } });
+    return response.data;
+  },
+
+  getArchivo: async (id) => {
+    const response = await api.get(`/comprobantes/${id}/archivo`, { responseType: 'blob' });
     return response.data;
   },
 
@@ -162,7 +168,7 @@ export const comprobantesService = {
   },
 
   getByPago: async (pagoId) => {
-    const response = await api.get(`/comprobantes/pago/${pagoId}`);
+    const response = await api.get(`/comprobantes/pago/${pagoId}`, { params: { sinArchivo: true } });
     return response.data;
   },
 };

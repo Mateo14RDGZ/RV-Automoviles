@@ -52,6 +52,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Cargar Prisma client (mock o real según configuración)
 const prisma = require('./lib/prisma');
 const { armarDatosAuto } = require('./lib/autos');
+const { opcionesConsulta, decodificarArchivo } = require('./lib/comprobantes');
 
 // Middleware de autenticación
 const authenticateToken = (req, res, next) => {
@@ -1636,19 +1637,10 @@ app.get('/api/comprobantes/notificaciones', authenticateToken, requireStaff, asy
       where.visto = visto === 'true';
     }
 
+    // Con ?sinArchivo=true no se envía el contenido del archivo (muy pesado); se pide aparte por comprobante.
     const comprobantes = await prisma.comprobantePago.findMany({
       where,
-      include: {
-        pago: {
-          include: {
-            auto: {
-              include: {
-                cliente: true
-              }
-            }
-          }
-        }
-      },
+      ...opcionesConsulta(req.query.sinArchivo === 'true'),
       orderBy: {
         createdAt: 'desc'
       }
@@ -1876,17 +1868,7 @@ app.get('/api/comprobantes/pago/:pagoId', authenticateToken, async (req, res) =>
 
     const comprobantes = await prisma.comprobantePago.findMany({
       where: { pagoId: parseInt(pagoId) },
-      include: {
-        pago: {
-          include: {
-            auto: {
-              include: {
-                cliente: true
-              }
-            }
-          }
-        }
-      },
+      ...opcionesConsulta(req.query.sinArchivo === 'true'),
       orderBy: {
         createdAt: 'desc'
       }
@@ -1896,6 +1878,51 @@ app.get('/api/comprobantes/pago/:pagoId', authenticateToken, async (req, res) =>
   } catch (error) {
     console.error('Error al obtener comprobantes:', error);
     res.status(500).json({ error: 'Error al obtener comprobantes', details: error.message });
+  }
+});
+
+// Archivo de un comprobante (PDF o imagen) para verlo o descargarlo.
+// El personal puede ver cualquiera; un cliente solo los de sus propias cuotas.
+app.get('/api/comprobantes/:id/archivo', authenticateToken, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: 'Identificador inválido' });
+    }
+
+    const comprobante = await prisma.comprobantePago.findUnique({
+      where: { id },
+      include: { pago: { include: { auto: true } } }
+    });
+    if (!comprobante) {
+      return res.status(404).json({ error: 'Comprobante no encontrado' });
+    }
+
+    const esStaff = req.user.rol === 'admin' || req.user.rol === 'empleado';
+    if (!esStaff) {
+      const clienteId = req.user.clienteId || req.user.id;
+      const duenoId = comprobante.pago?.auto?.clienteId;
+      if (req.user.rol !== 'cliente' || !duenoId || duenoId !== clienteId) {
+        return res.status(403).json({ error: 'No tienes permiso para ver este comprobante' });
+      }
+    }
+
+    const archivo = decodificarArchivo(comprobante.archivoUrl);
+    if (!archivo) {
+      return res.status(404).json({ error: 'El archivo de este comprobante no está disponible' });
+    }
+
+    res.set({
+      'Content-Type': archivo.tipo,
+      'Content-Length': String(archivo.buffer.length),
+      'Content-Disposition': `${archivo.mostrableEnPantalla ? 'inline' : 'attachment'}; filename="comprobante-${id}.${archivo.extension}"`,
+      'Cache-Control': 'private, max-age=300',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    res.send(archivo.buffer);
+  } catch (error) {
+    console.error('Error al obtener el archivo del comprobante:', error);
+    res.status(500).json({ error: 'Error al obtener el archivo del comprobante' });
   }
 });
 

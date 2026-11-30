@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
+import ComprobanteArchivo from '../components/ComprobanteArchivo';
 
 const Comprobantes = () => {
   const { showToast } = useToast();
@@ -522,19 +523,7 @@ const Comprobantes = () => {
                 <div>
                   <h3 className="font-semibold text-gray-900 dark:text-white mb-2 text-sm md:text-base">Comprobante</h3>
                   <div className="border border-gray-300 dark:border-gray-700 rounded-lg p-2 md:p-4 bg-gray-50 dark:bg-gray-900/50">
-                    {comprobanteSeleccionado.archivoUrl.startsWith('data:image') ? (
-                      <img
-                        src={comprobanteSeleccionado.archivoUrl}
-                        alt="Comprobante"
-                        className="max-w-full h-auto rounded"
-                      />
-                    ) : (
-                      <iframe
-                        src={comprobanteSeleccionado.archivoUrl}
-                        className="w-full h-64 md:h-96 rounded"
-                        title="Comprobante PDF"
-                      />
-                    )}
+                    <ComprobanteArchivo comprobanteId={comprobanteSeleccionado.id} />
                   </div>
                 </div>
               </div>

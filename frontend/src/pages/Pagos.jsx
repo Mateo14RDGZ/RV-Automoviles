@@ -7,6 +7,7 @@ import { formatCurrency } from '../utils/format';
 import { CreditCard, Plus, AlertCircle, CheckCircle, Calendar, DollarSign, User, ChevronDown, ChevronUp, Car, RefreshCw, MessageSquare, Save, X, Upload, FileText, RotateCcw } from 'lucide-react';
 import { SkeletonTable } from '../components/SkeletonLoader';
 import { EmptyPagos, EmptySearch, EmptyFilter } from '../components/EmptyStateIllustrated';
+import { prepararComprobante } from '../utils/comprobanteArchivo';
 
 const formatReminderUSD = (value) => `USD ${new Intl.NumberFormat('es-UY', {
   minimumFractionDigits: 2,
@@ -732,7 +733,7 @@ const Pagos = () => {
     setArchivoSeleccionado(null);
   };
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const file = e.target.files[0];
     if (file) {
       // Validar tipo de archivo por extensión y MIME type
@@ -760,13 +761,14 @@ const Pagos = () => {
         return;
       }
 
-      // Validar tamaño (máximo 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        showToast('El archivo no debe exceder 5MB', 'error');
+      // Las fotos pesadas se reducen solas; el límite es de 3 MB para que el envío no falle
+      const preparado = await prepararComprobante(file);
+      if (preparado.error) {
+        showToast(preparado.error, 'error');
         return;
       }
 
-      setArchivoSeleccionado(file);
+      setArchivoSeleccionado(preparado.archivo);
     }
   };
 
@@ -2591,7 +2593,7 @@ const Pagos = () => {
                             <p className="pl-1">o arrastra y suelta</p>
                           </div>
                           <p className="text-xs text-gray-500 dark:text-gray-400">
-                            PDF, JPG o PNG (máx. 5MB)
+                            PDF, JPG o PNG (máx. 3 MB). Las fotos pesadas se reducen automáticamente.
                           </p>
                         </>
                       )}
