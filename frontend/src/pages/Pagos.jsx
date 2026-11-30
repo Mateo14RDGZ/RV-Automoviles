@@ -77,27 +77,6 @@ const Pagos = () => {
     montosPersonalizados: [],
     // Pago al contado
     esPagoContado: false,
-    // Estados para permutas
-    tienePermuta: false,
-    tipoPermuta: '', // 'auto', 'moto', 'otros'
-    permutaAbierta: false,
-    permutaAuto: {
-      marca: '',
-      modelo: '',
-      anio: '',
-      matricula: '',
-      precio: ''
-    },
-    permutaMoto: {
-      marca: '',
-      modelo: '',
-      anio: '',
-      precio: ''
-    },
-    permutaOtros: {
-      descripcion: '',
-      precio: ''
-    },
   });
 
   useEffect(() => {
@@ -307,67 +286,6 @@ const Pagos = () => {
         return;
       }
       
-      // Validación de permuta
-      if (generateData.tienePermuta) {
-        if (!generateData.tipoPermuta) {
-          alert('Debe seleccionar un tipo de permuta');
-          return;
-        }
-        
-        let valorPermuta = 0;
-        
-        // Validar según tipo de permuta
-        if (generateData.tipoPermuta === 'auto') {
-          if (!generateData.permutaAuto.marca || !generateData.permutaAuto.modelo || 
-              !generateData.permutaAuto.anio || !generateData.permutaAuto.precio) {
-            alert('Debe completar todos los campos de la permuta de auto');
-            return;
-          }
-          valorPermuta = parseFloat(generateData.permutaAuto.precio);
-        } else if (generateData.tipoPermuta === 'moto') {
-          if (!generateData.permutaMoto.marca || !generateData.permutaMoto.modelo || 
-              !generateData.permutaMoto.anio || !generateData.permutaMoto.precio) {
-            alert('Debe completar todos los campos de la permuta de moto');
-            return;
-          }
-          valorPermuta = parseFloat(generateData.permutaMoto.precio);
-        } else if (generateData.tipoPermuta === 'otros') {
-          if (!generateData.permutaOtros.descripcion || !generateData.permutaOtros.precio) {
-            alert('Debe completar todos los campos de la permuta');
-            return;
-          }
-          valorPermuta = parseFloat(generateData.permutaOtros.precio);
-        }
-        
-        // Validar que el valor de permuta no supere el precio del auto
-        const precioAuto = parseFloat(autoSeleccionado.precio);
-        if (valorPermuta >= precioAuto) {
-          alert(`El valor de la permuta (${formatCurrency(valorPermuta)}) no puede ser igual o mayor al precio del vehículo (${formatCurrency(precioAuto)})`);
-          return;
-        }
-        
-        // Verificar que el monto de la cuota corresponda al precio con permuta descontada
-        const precioFinal = precioAuto - valorPermuta;
-        const montoTotalEsperado = parseFloat(generateData.montoCuota) * parseInt(generateData.numeroCuotas);
-        
-        // Permitir un margen de diferencia del 1% para intereses
-        const diferencia = Math.abs(montoTotalEsperado - precioFinal);
-        const margenPermitido = precioFinal * 0.01;
-        
-        if (diferencia > margenPermitido) {
-          const confirmacion = confirm(
-            `Advertencia: El total de las cuotas (${formatCurrency(montoTotalEsperado)}) difiere del precio final con permuta (${formatCurrency(precioFinal)}).\n\n` +
-            `Precio original: ${formatCurrency(precioAuto)}\n` +
-            `Valor permuta: -${formatCurrency(valorPermuta)}\n` +
-            `Precio final: ${formatCurrency(precioFinal)}\n\n` +
-            `¿Desea continuar de todas formas?`
-          );
-          if (!confirmacion) {
-            return;
-          }
-        }
-      }
-      
       // Validar montos personalizados si están activados
       if (generateData.esFinanciamientoEnProgreso && generateData.usarMontosPersonalizados) {
         if (generateData.montosPersonalizados.length === 0) {
@@ -397,16 +315,10 @@ const Pagos = () => {
       if (generateData.esPagoContado) {
         const precioTotal = parseFloat(generateData.precioTotal || 0);
         const entregaInicial = parseFloat(generateData.entregaInicial || 0);
-        const valorPermuta = generateData.tienePermuta && generateData.tipoPermuta ? parseFloat(
-          generateData.tipoPermuta === 'auto' ? generateData.permutaAuto.precio :
-          generateData.tipoPermuta === 'moto' ? generateData.permutaMoto.precio :
-          generateData.permutaOtros.precio
-        ) || 0 : 0;
-        
-        montoCuotaFinal = precioTotal - entregaInicial - valorPermuta;
+        montoCuotaFinal = precioTotal - entregaInicial;
         
         if (montoCuotaFinal <= 0) {
-          alert('El monto a pagar debe ser mayor a cero después de descontar la entrega inicial y la permuta');
+          alert('El monto a pagar debe ser mayor a cero después de descontar la entrega inicial');
           return;
         }
       }
@@ -428,22 +340,6 @@ const Pagos = () => {
           monto: parseFloat(cuota.monto),
           pagada: cuota.pagada || false
         }));
-      }
-      
-      // Agregar datos de permuta si existe
-      if (generateData.tienePermuta && generateData.tipoPermuta) {
-        dataParaBackend.permuta = {
-          tienePermuta: true,
-          tipoPermuta: generateData.tipoPermuta
-        };
-        
-        if (generateData.tipoPermuta === 'auto') {
-          dataParaBackend.permuta.permutaAuto = generateData.permutaAuto;
-        } else if (generateData.tipoPermuta === 'moto') {
-          dataParaBackend.permuta.permutaMoto = generateData.permutaMoto;
-        } else if (generateData.tipoPermuta === 'otros') {
-          dataParaBackend.permuta.permutaOtros = generateData.permutaOtros;
-        }
       }
       
       console.log('🚀 Generando plan de cuotas:', dataParaBackend);
@@ -972,27 +868,6 @@ const Pagos = () => {
       usarMontosPersonalizados: false,
       montosPersonalizados: [],
       esPagoContado: false,
-      // Estados para permutas
-      tienePermuta: false,
-      tipoPermuta: '',
-      permutaAbierta: false,
-      permutaAuto: {
-        marca: '',
-        modelo: '',
-        anio: '',
-        matricula: '',
-        precio: ''
-      },
-      permutaMoto: {
-        marca: '',
-        modelo: '',
-        anio: '',
-        precio: ''
-      },
-      permutaOtros: {
-        descripcion: '',
-        precio: ''
-      },
     });
   };
 
@@ -1946,290 +1821,6 @@ const Pagos = () => {
                     </div>
                   )}
                 </div>
-
-                {/* Sección de Permutas */}
-                <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-300 dark:border-gray-600">
-                  <h3 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">
-                    Permutas
-                  </h3>
-
-                  <div className="space-y-4">
-                      {/* Checkbox para indicar si hay permuta */}
-                      <label className="flex items-center gap-3 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={generateData.tienePermuta}
-                          onChange={(e) => {
-                            setGenerateData({ 
-                              ...generateData, 
-                              tienePermuta: e.target.checked,
-                              tipoPermuta: e.target.checked ? generateData.tipoPermuta : ''
-                            });
-                          }}
-                          className="w-4 h-4 text-blue-400 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-400"
-                        />
-                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                          El cliente ofrece una permuta
-                        </span>
-                      </label>
-
-                      {/* Selector de tipo de permuta */}
-                      {generateData.tienePermuta && (
-                        <div className="space-y-4 pl-7">
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                              Tipo de Permuta
-                            </label>
-                            <select
-                              value={generateData.tipoPermuta}
-                              onChange={(e) => setGenerateData({ 
-                                ...generateData, 
-                                tipoPermuta: e.target.value 
-                              })}
-                              className="input w-full"
-                            >
-                              <option value="">Seleccione el tipo...</option>
-                              <option value="auto">Auto</option>
-                              <option value="moto">Moto</option>
-                              <option value="otros">Otros</option>
-                            </select>
-                          </div>
-
-                          {/* Formulario para Auto */}
-                          {generateData.tipoPermuta === 'auto' && (
-                            <div className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-300 dark:border-gray-600 space-y-3">
-                              <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                                Datos del Vehículo
-                              </h4>
-                              
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Marca
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={generateData.permutaAuto.marca}
-                                    onChange={(e) => setGenerateData({
-                                      ...generateData,
-                                      permutaAuto: { ...generateData.permutaAuto, marca: e.target.value }
-                                    })}
-                                    className="input text-sm"
-                                    placeholder="Ej: Toyota"
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Modelo
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={generateData.permutaAuto.modelo}
-                                    onChange={(e) => setGenerateData({
-                                      ...generateData,
-                                      permutaAuto: { ...generateData.permutaAuto, modelo: e.target.value }
-                                    })}
-                                    className="input text-sm"
-                                    placeholder="Ej: Corolla"
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Año
-                                  </label>
-                                  <input
-                                    type="number"
-                                    min="1900"
-                                    max={new Date().getFullYear()}
-                                    value={generateData.permutaAuto.anio}
-                                    onChange={(e) => setGenerateData({
-                                      ...generateData,
-                                      permutaAuto: { ...generateData.permutaAuto, anio: e.target.value }
-                                    })}
-                                    className="input text-sm"
-                                    placeholder="2020"
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Matrícula
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={generateData.permutaAuto.matricula}
-                                    onChange={(e) => setGenerateData({
-                                      ...generateData,
-                                      permutaAuto: { ...generateData.permutaAuto, matricula: e.target.value }
-                                    })}
-                                    className="input text-sm"
-                                    placeholder="ABC1234"
-                                  />
-                                </div>
-                                
-                                <div className="md:col-span-2">
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Valor Estimado
-                                  </label>
-                                  <div className="relative">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-sm">$</span>
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      step="0.01"
-                                      value={generateData.permutaAuto.precio}
-                                      onChange={(e) => setGenerateData({
-                                        ...generateData,
-                                        permutaAuto: { ...generateData.permutaAuto, precio: e.target.value }
-                                      })}
-                                      className="input pl-8 text-sm"
-                                      placeholder="0.00"
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Formulario para Moto */}
-                          {generateData.tipoPermuta === 'moto' && (
-                            <div className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-300 dark:border-gray-600 space-y-3">
-                              <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                                Datos de la Motocicleta
-                              </h4>
-                              
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Marca
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={generateData.permutaMoto.marca}
-                                    onChange={(e) => setGenerateData({
-                                      ...generateData,
-                                      permutaMoto: { ...generateData.permutaMoto, marca: e.target.value }
-                                    })}
-                                    className="input text-sm"
-                                    placeholder="Ej: Honda"
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Modelo
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={generateData.permutaMoto.modelo}
-                                    onChange={(e) => setGenerateData({
-                                      ...generateData,
-                                      permutaMoto: { ...generateData.permutaMoto, modelo: e.target.value }
-                                    })}
-                                    className="input text-sm"
-                                    placeholder="Ej: CB500X"
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Año
-                                  </label>
-                                  <input
-                                    type="number"
-                                    min="1900"
-                                    max={new Date().getFullYear()}
-                                    value={generateData.permutaMoto.anio}
-                                    onChange={(e) => setGenerateData({
-                                      ...generateData,
-                                      permutaMoto: { ...generateData.permutaMoto, anio: e.target.value }
-                                    })}
-                                    className="input text-sm"
-                                    placeholder="2020"
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Valor Estimado
-                                  </label>
-                                  <div className="relative">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-sm">$</span>
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      step="0.01"
-                                      value={generateData.permutaMoto.precio}
-                                      onChange={(e) => setGenerateData({
-                                        ...generateData,
-                                        permutaMoto: { ...generateData.permutaMoto, precio: e.target.value }
-                                      })}
-                                      className="input pl-8 text-sm"
-                                      placeholder="0.00"
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-
-                              <p className="text-xs text-gray-500 dark:text-gray-400 italic">
-                                Las motocicletas no se agregan al catálogo automáticamente
-                              </p>
-                            </div>
-                          )}
-
-                          {/* Formulario para Otros */}
-                          {generateData.tipoPermuta === 'otros' && (
-                            <div className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-300 dark:border-gray-600 space-y-3">
-                              <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                                Descripción de la Permuta
-                              </h4>
-                              
-                              <div className="space-y-3">
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Descripción
-                                  </label>
-                                  <textarea
-                                    value={generateData.permutaOtros.descripcion}
-                                    onChange={(e) => setGenerateData({
-                                      ...generateData,
-                                      permutaOtros: { ...generateData.permutaOtros, descripcion: e.target.value }
-                                    })}
-                                    className="input text-sm resize-none"
-                                    rows="3"
-                                    placeholder="Describa el bien que se ofrece como permuta..."
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Valor Estimado
-                                  </label>
-                                  <div className="relative">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-sm">$</span>
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      step="0.01"
-                                      value={generateData.permutaOtros.precio}
-                                      onChange={(e) => setGenerateData({
-                                        ...generateData,
-                                        permutaOtros: { ...generateData.permutaOtros, precio: e.target.value }
-                                      })}
-                                      className="input pl-8 text-sm"
-                                      placeholder="0.00"
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
 
                 {/* Sección de Pago al Contado */}
                 <div className="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-lg p-4 border-2 border-green-300 dark:border-green-700">
