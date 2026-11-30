@@ -36,11 +36,10 @@ const Pagos = () => {
   const [guardandoComentario, setGuardandoComentario] = useState({});
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [showEmailModal, setShowEmailModal] = useState(false);
-  const [emailEnviado, setEmailEnviado] = useState(false);
-  const [emailError, setEmailError] = useState(null);
+  const [showNotificarModal, setShowNotificarModal] = useState(false);
+  const [notificarError, setNotificarError] = useState(null);
   const [pagoSeleccionado, setPagoSeleccionado] = useState(null);
-  const [pagoParaEmail, setPagoParaEmail] = useState(null);
+  const [pagoParaNotificar, setPagoParaNotificar] = useState(null);
   // Estados para devolver cuota
   const [showConfirmDevolverModal, setShowConfirmDevolverModal] = useState(false);
   const [pagoParaDevolver, setPagoParaDevolver] = useState(null);
@@ -574,7 +573,7 @@ const Pagos = () => {
       console.log('✅ Pago actualizado exitosamente:', resultado);
       
       // Guardar el pago con su información completa para el modal
-      setPagoParaEmail({
+      setPagoParaNotificar({
         ...pagoAActualizar,
         estado: 'pagado',
         fechaPago: new Date().toISOString(),
@@ -584,8 +583,8 @@ const Pagos = () => {
       setShowConfirmModal(false);
       
       // Mostrar modal de notificación
-      console.log('📧 Mostrando modal de notificación');
-      setShowEmailModal(true);
+      setNotificarError(null);
+      setShowNotificarModal(true);
       
       // Recargar todos los datos para actualizar los totales
       console.log('🔄 Recargando datos...');
@@ -654,50 +653,27 @@ const Pagos = () => {
     }
   };
 
-  const enviarEmailConfirmacion = async () => {
-    try {
-      setLoading(true);
-      setEmailError(null);
-      
-      // MODO DEMO: Simular envío sin llamada real al backend
-      await new Promise(resolve => setTimeout(resolve, 1500)); // Simular delay de red
-      
-      setEmailEnviado(true);
-      
-      // Cerrar modal después de 2 segundos
-      setTimeout(() => {
-        setShowEmailModal(false);
-        setPagoParaEmail(null);
-        setEmailEnviado(false);
-      }, 2000);
-    } catch (error) {
-      setEmailError('Error al enviar el email (modo demo)');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const enviarWhatsAppConfirmacion = () => {
     try {
-      const cliente = pagoParaEmail.auto.cliente;
-      const auto = pagoParaEmail.auto;
-      const fechaPago = new Date(pagoParaEmail.fechaPago || new Date()).toLocaleDateString('es-UY', {
+      const cliente = pagoParaNotificar.auto.cliente;
+      const auto = pagoParaNotificar.auto;
+      const fechaPago = new Date(pagoParaNotificar.fechaPago || new Date()).toLocaleDateString('es-UY', {
         day: '2-digit',
         month: 'long',
         year: 'numeric'
       });
       
       // Determinar el monto a mostrar
-      const montoCuota = parseFloat(pagoParaEmail.monto);
-      const montoPagadoReal = pagoParaEmail.montoPagado ? parseFloat(pagoParaEmail.montoPagado) : montoCuota;
-      const esMontoParcial = pagoParaEmail.montoPagado && montoPagadoReal !== montoCuota;
+      const montoCuota = parseFloat(pagoParaNotificar.monto);
+      const montoPagadoReal = pagoParaNotificar.montoPagado ? parseFloat(pagoParaNotificar.montoPagado) : montoCuota;
+      const esMontoParcial = pagoParaNotificar.montoPagado && montoPagadoReal !== montoCuota;
       
       const mensaje = `*CONFIRMACIÓN DE PAGO - RV AUTOMÓVILES*\n\n` +
         `Estimado/a ${cliente.nombre},\n\n` +
         `Le confirmamos la recepción de su pago correspondiente a:\n\n` +
         `🚗 *Vehículo:* ${auto.marca} ${auto.modelo} ${auto.anio}\n` +
         `📋 *Matrícula:* ${auto.matricula}\n` +
-        `💳 *Cuota N°:* ${pagoParaEmail.numeroCuota}\n` +
+        `💳 *Cuota N°:* ${pagoParaNotificar.numeroCuota}\n` +
         (esMontoParcial 
           ? `💵 *Monto de Cuota:* ${formatCurrency(montoCuota)}\n` +
             `💰 *Monto Pagado:* ${formatCurrency(montoPagadoReal)}\n`
@@ -734,13 +710,12 @@ const Pagos = () => {
       
       // Cerrar modal
       setTimeout(() => {
-        setShowEmailModal(false);
-        setPagoParaEmail(null);
-        setEmailEnviado(false);
+        setShowNotificarModal(false);
+        setPagoParaNotificar(null);
       }, 500);
     } catch (error) {
       console.error('Error al abrir WhatsApp:', error);
-      setEmailError('Error al abrir WhatsApp (modo demo)');
+      setNotificarError('No se pudo abrir WhatsApp. Revisa que el cliente tenga un teléfono válido.');
     }
   };
 
@@ -2467,113 +2442,56 @@ const Pagos = () => {
         </div>
       )}
 
-      {/* Modal de confirmación de email */}
-      {showEmailModal && pagoParaEmail && (
+      {/* Modal para notificar el pago al cliente por WhatsApp */}
+      {showNotificarModal && pagoParaNotificar && (
         <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-black/50 h-full w-full flex items-center justify-center p-4 min-h-screen">
           <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full mx-4">
             <div className="p-6">
               <div className="flex items-center justify-center mb-4">
-                <div className={`w-16 h-16 rounded-full flex items-center justify-center transition-all duration-500 ${
-                  emailEnviado 
-                    ? 'bg-green-500 dark:bg-green-600 scale-110' 
-                    : 'bg-green-100 dark:bg-green-900/30'
-                }`}>
-                  <CheckCircle className={`w-10 h-10 transition-all duration-500 ${
-                    emailEnviado 
-                      ? 'text-white scale-110' 
-                      : 'text-green-600 dark:text-green-400'
-                  }`} />
+                <div className="w-16 h-16 rounded-full flex items-center justify-center bg-green-100 dark:bg-green-900/30">
+                  <CheckCircle className="w-10 h-10 text-green-600 dark:text-green-400" />
                 </div>
               </div>
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 text-center">
-                {emailEnviado ? '¡Notificación Enviada!' : '✅ ¡Pago Confirmado!'}
+                Pago confirmado
               </h3>
               <p className="text-gray-600 dark:text-gray-300 mb-6 text-center">
-                {emailEnviado 
-                  ? 'El cliente recibirá la confirmación.' 
-                  : `La cuota #${pagoParaEmail.numeroCuota} de ${pagoParaEmail.auto?.cliente?.nombre || 'cliente'} ha sido marcada como pagada.`}
+                {`La cuota #${pagoParaNotificar.numeroCuota} de ${pagoParaNotificar.auto?.cliente?.nombre || 'cliente'} ha sido marcada como pagada.`}
               </p>
-              
-              {!emailEnviado && (
-                <>
-                  <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4 text-center">
-                    ¿Deseas notificar al cliente?
-                  </p>
-                  
-                  {emailError && (
-                    <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-                      <p className="text-sm text-red-600 dark:text-red-400">
-                        ❌ {emailError}
-                      </p>
-                    </div>
-                  )}
-                  
-                  <div className="flex flex-col gap-3">
-                    <button
-                      onClick={enviarEmailConfirmacion}
-                      disabled={loading || emailEnviado}
-                      className={`w-full py-3 px-4 rounded-lg font-semibold transition-all duration-300 flex items-center justify-center gap-2 ${
-                        emailEnviado
-                          ? 'bg-green-500 dark:bg-green-600 text-white cursor-default'
-                          : 'bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform hover:scale-105'
-                      }`}
-                    >
-                      {loading ? (
-                        <>
-                          <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                          Enviando...
-                        </>
-                      ) : emailEnviado ? (
-                        <>
-                          <CheckCircle className="w-5 h-5 animate-bounce" />
-                          ¡Enviado!
-                        </>
-                      ) : (
-                        <>
-                          <span className="text-xl">📧</span> Enviar Email
-                        </>
-                      )}
-                    </button>
 
-                    <button
-                      onClick={enviarWhatsAppConfirmacion}
-                      disabled={loading}
-                      className="w-full bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white py-3 px-4 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-105"
-                    >
-                      <span className="text-xl">💬</span> Enviar WhatsApp
-                    </button>
-                    
-                    <button
-                      onClick={() => {
-                        setShowEmailModal(false);
-                        setPagoParaEmail(null);
-                        setEmailError(null);
-                        setEmailEnviado(false);
-                      }}
-                      disabled={loading}
-                      className="w-full bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 py-3 px-4 rounded-lg font-semibold transition-all duration-200 disabled:opacity-50"
-                    >
-                      No notificar ahora
-                    </button>
-                  </div>
-                </>
-              )}
-              
-              {emailEnviado && (
-                <div className="mt-4">
-                  <button
-                    onClick={() => {
-                      setShowEmailModal(false);
-                      setPagoParaEmail(null);
-                      setEmailError(null);
-                      setEmailEnviado(false);
-                    }}
-                    className="w-full bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white py-3 px-4 rounded-lg font-semibold transition-all duration-200"
-                  >
-                    Cerrar
-                  </button>
+              <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4 text-center">
+                ¿Deseas notificar al cliente?
+              </p>
+
+              {notificarError && (
+                <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                  <p className="text-sm text-red-600 dark:text-red-400">
+                    {notificarError}
+                  </p>
                 </div>
               )}
+
+              <div className="flex flex-col gap-3">
+                <button
+                  onClick={enviarWhatsAppConfirmacion}
+                  disabled={loading}
+                  className="w-full bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white py-3 px-4 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-105"
+                >
+                  Enviar por WhatsApp
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowNotificarModal(false);
+                    setPagoParaNotificar(null);
+                    setNotificarError(null);
+                  }}
+                  disabled={loading}
+                  className="w-full bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 py-3 px-4 rounded-lg font-semibold transition-all duration-200 disabled:opacity-50"
+                >
+                  No notificar ahora
+                </button>
+              </div>
             </div>
           </div>
         </div>

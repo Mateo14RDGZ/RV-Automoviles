@@ -179,8 +179,6 @@ const Reportes = () => {
             icon={DollarSign}
             bgColor="bg-green-100"
             iconColor="text-green-600"
-            trend="up"
-            trendValue="12%"
           />
           <StatCard
             title="Pendiente"
