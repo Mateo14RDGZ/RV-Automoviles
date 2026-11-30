@@ -18,7 +18,7 @@ const base = (extra = {}) => ({
   ],
   ...extra
 });
-const empresa = { telefono: '092 870 198', direccion: '' };
+const empresa = { telefono: '098 385 709', direccion: '' };
 const generar = (datos, e = empresa) => crearPdfRecibo({ datos, emitidoEn: '2026-11-27T15:00:00Z' }, e);
 
 const valido = ({ doc, fileName }) => {
@@ -57,7 +57,7 @@ test('datos incompletos y textos muy largos no rompen el recibo', () => {
 });
 
 test('el pie muestra la direccion solo si esta configurada y tolera una empresa sin datos', () => {
-  valido(generar(base(), { telefono: '092 870 198', direccion: 'Av. Italia 1234, Montevideo' }));
+  valido(generar(base(), { telefono: '098 385 709', direccion: 'Av. Italia 1234, Montevideo' }));
   valido(generar(base(), {}));
   valido(generar(base(), undefined));
 });

@@ -1209,7 +1209,7 @@ app.post('/api/pagos/generar-cuotas', authenticateToken, requireStaff, async (re
             `Para cualquier consulta, estamos a su disposición.\n\n` +
             `*RV AUTOMÓVILES*\n` +
             `${(process.env.EMPRESA_CONTACTO || 'Atención al Cliente').toString()}\n` +
-            `📞 Teléfono: ${(process.env.EMPRESA_TELEFONO || '092 870 198').toString()}`;
+            `📞 Teléfono: ${(process.env.EMPRESA_TELEFONO || '098 385 709').toString()}`;
 
           const telefonoLimpio = cliente.telefono.replace(/\D/g, '');
           const urlWhatsApp = `https://wa.me/598${telefonoLimpio}?text=${encodeURIComponent(mensaje)}`;

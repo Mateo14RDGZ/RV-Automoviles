@@ -355,7 +355,7 @@ const Pagos = () => {
             `Para cualquier consulta, estamos a su disposición.\n\n` +
             `*RV AUTOMÓVILES*\n` +
             `${(import.meta.env.VITE_EMPRESA_CONTACTO || 'Atención al Cliente').toString()}\n` +
-            `📞 Teléfono: ${(import.meta.env.VITE_EMPRESA_TELEFONO || '092 870 198').toString()}`;
+            `📞 Teléfono: ${(import.meta.env.VITE_EMPRESA_TELEFONO || '098 385 709').toString()}`;
 
           const telefonoLimpio = cliente.telefono.replace(/\D/g, '');
           const urlWhatsApp = `https://wa.me/598${telefonoLimpio}?text=${encodeURIComponent(mensaje)}`;
