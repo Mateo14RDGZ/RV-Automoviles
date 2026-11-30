@@ -4,7 +4,7 @@ import autoTable from 'jspdf-autotable';
 import { formatCurrency } from './format';
 import { addPDFFooter, getPDFFileName } from './pdfHelper';
 
-const C = {
+export const C = {
   blue900: [30, 58, 138],
   blue700: [29, 78, 216],
   blue200: [191, 219, 254],
@@ -29,7 +29,7 @@ const C = {
   redBg: [254, 226, 226]
 };
 
-const TONES = {
+export const TONES = {
   green: { main: C.green, dark: C.greenDark, bg: C.greenBg },
   amber: { main: C.amber, dark: C.amberDark, bg: C.amberBg },
   red: { main: C.red, dark: C.redDark, bg: C.redBg },
@@ -37,9 +37,9 @@ const TONES = {
   gray: { main: C.g500, dark: C.g600, bg: C.g100 }
 };
 
-const PAGE_W = 210;
-const MARGIN = 15;
-const CONTENT_W = PAGE_W - MARGIN * 2;
+export const PAGE_W = 210;
+export const MARGIN = 15;
+export const CONTENT_W = PAGE_W - MARGIN * 2;
 const BOTTOM_LIMIT = 275;
 
 // ---------- utilidades de datos ----------
@@ -88,7 +88,7 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 const clienteDePago = (pago) => pago.auto?.cliente || null;
 const nombreCliente = (cliente) => (cliente?.nombre && String(cliente.nombre).trim()) || 'Cliente no registrado';
-const recortar = (doc, texto, maxW) => {
+export const recortar = (doc, texto, maxW) => {
   if (doc.getTextWidth(texto) <= maxW) return texto;
   let t = texto;
   while (t.length > 1 && doc.getTextWidth(`${t}…`) > maxW) t = t.slice(0, -1);
@@ -109,14 +109,14 @@ const resumirPagos = (pagos, hoy = new Date()) => {
 };
 
 const pct = (parte, total) => (total > 0 ? (parte / total) * 100 : 0);
-const fmtPct = (n) => `${n.toFixed(n % 1 === 0 || n >= 10 ? 0 : 1).replace('.', ',')}%`;
+export const fmtPct = (n) => `${n.toFixed(n % 1 === 0 || n >= 10 ? 0 : 1).replace('.', ',')}%`;
 
 // ---------- piezas de dibujo ----------
 
-const setFill = (doc, color) => doc.setFillColor(...color);
-const setText = (doc, color) => doc.setTextColor(...color);
+export const setFill = (doc, color) => doc.setFillColor(...color);
+export const setText = (doc, color) => doc.setTextColor(...color);
 
-const spaced = (doc, space, fn) => {
+export const spaced = (doc, space, fn) => {
   doc.setCharSpace(space);
   fn();
   doc.setCharSpace(0);
@@ -124,7 +124,7 @@ const spaced = (doc, space, fn) => {
 
 // Texto en mayúsculas con espaciado entre letras; calcula el ancho real para alinear a la derecha
 // y reduce el tamaño de letra si no entra en maxW.
-const drawSpaced = (doc, texto, x, y, { space = 0.4, align = 'left', maxW = null, size = 7 } = {}) => {
+export const drawSpaced = (doc, texto, x, y, { space = 0.4, align = 'left', maxW = null, size = 7 } = {}) => {
   let fontSize = size;
   doc.setFontSize(fontSize);
   const measure = () => doc.getTextWidth(texto) + space * (texto.length - 1);
@@ -191,7 +191,7 @@ const newPage = (doc, titulo) => {
 
 const ensureSpace = (doc, y, needed, titulo) => (y + needed > BOTTOM_LIMIT ? newPage(doc, titulo) : y);
 
-const drawSectionTitle = (doc, y, titulo, detalle) => {
+export const drawSectionTitle = (doc, y, titulo, detalle) => {
   y += 4;
   doc.setFont('helvetica', 'bold');
   setText(doc, C.blue900);
@@ -307,7 +307,7 @@ const drawBarList = (doc, y, items) => {
   return y + 2;
 };
 
-const drawPill = (doc, cell, texto, tone, align = 'center') => {
+export const drawPill = (doc, cell, texto, tone, align = 'center') => {
   const t = TONES[tone];
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7);
@@ -350,7 +350,7 @@ const tableBase = (doc, titulo) => ({
   }
 });
 
-const tabla = (doc, titulo, opts) => {
+export const tabla = (doc, titulo, opts) => {
   const parse = opts.didParseCell;
   autoTable(doc, {
     ...tableBase(doc, titulo),
@@ -365,8 +365,10 @@ const tabla = (doc, titulo, opts) => {
   });
 };
 
-const drawCalloutBox = (doc, y, titulo, texto, tone) => {
+export const drawCalloutBox = (doc, y, titulo, texto, tone) => {
   const t = TONES[tone];
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.3);
   const lines = doc.splitTextToSize(texto, CONTENT_W - 12);
   const h = 11 + lines.length * 4.2;
   setFill(doc, t.bg);
