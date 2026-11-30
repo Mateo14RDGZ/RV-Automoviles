@@ -58,6 +58,7 @@ model Auto {
   cliente       Cliente?  @relation(fields: [clienteId], references: [id])
   pagos         Pago[]
   permutas      Permuta[] // Permutas recibidas al vender este auto
+  recibos       ReciboPago[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -74,6 +75,7 @@ model Pago {
   estado            String    @default("pendiente") // pendiente, pagado, vencido
   comentario        String?   // Comentario del empleado/admin sobre el motivo de no pago
   comprobantes      ComprobantePago[]
+  recibo            ReciboPago?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 }
@@ -118,4 +120,19 @@ model ComprobantePago {
   notas             String?   // Notas del administrador/empleado
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
+}
+
+// Recibo de una cuota paga. Guarda los datos tal como estaban al pagar (no cambian si luego se edita
+// al cliente o al auto) y se arma el PDF a partir de ellos. Se borra solo cuando termina el plan del auto.
+model ReciboPago {
+  id            Int       @id @default(autoincrement())
+  pagoId        Int       @unique
+  pago          Pago      @relation(fields: [pagoId], references: [id], onDelete: Cascade)
+  autoId        Int
+  auto          Auto      @relation(fields: [autoId], references: [id], onDelete: Cascade)
+  datos         Json
+  emitidoEn     DateTime  @default(now())
+  eliminarDesde DateTime? // Se completa cuando termina el plan del auto: desde esa fecha se borra el recibo
+
+  @@index([autoId])
 }

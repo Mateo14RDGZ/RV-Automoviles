@@ -53,6 +53,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const prisma = require('./lib/prisma');
 const { armarDatosAuto } = require('./lib/autos');
 const { opcionesConsulta, decodificarArchivo } = require('./lib/comprobantes');
+const { guardarRecibo, guardarRecibosSeguro, olvidarReciboDeCuotaSeguro, limpiarRecibosVencidos } = require('./lib/recibos');
 
 // Middleware de autenticación
 const authenticateToken = (req, res, next) => {
@@ -983,6 +984,49 @@ app.get('/api/pagos/vencidas/cantidad', authenticateToken, async (req, res) => {
   }
 });
 
+// Recibo de una cuota paga (datos para armar el PDF). El personal puede ver cualquiera; un cliente
+// solo los de sus cuotas. Si la cuota está paga y todavía no tiene recibo (pagos anteriores), se genera.
+app.get('/api/pagos/:id/recibo', authenticateToken, async (req, res) => {
+  try {
+    const pagoId = parseInt(req.params.id);
+    if (!Number.isInteger(pagoId)) {
+      return res.status(400).json({ error: 'Identificador inválido' });
+    }
+
+    const pago = await prisma.pago.findUnique({ where: { id: pagoId }, include: { auto: true } });
+    if (!pago) {
+      return res.status(404).json({ error: 'Cuota no encontrada' });
+    }
+
+    const esStaff = req.user.rol === 'admin' || req.user.rol === 'empleado';
+    if (!esStaff) {
+      const clienteId = req.user.clienteId || req.user.id;
+      const duenoId = pago.auto?.clienteId;
+      if (req.user.rol !== 'cliente' || !duenoId || duenoId !== clienteId) {
+        return res.status(403).json({ error: 'No tienes permiso para ver este recibo' });
+      }
+    }
+
+    await limpiarRecibosVencidos(prisma);
+    let recibo = await prisma.reciboPago.findUnique({ where: { pagoId } });
+
+    if (!recibo) {
+      if (pago.estado !== 'pagado') {
+        return res.status(404).json({ error: 'Esta cuota todavía no está paga' });
+      }
+      recibo = await guardarRecibo(prisma, pagoId);
+      if (!recibo) {
+        return res.status(404).json({ error: 'El recibo de esta cuota ya no está disponible' });
+      }
+    }
+
+    res.json({ pagoId, emitidoEn: recibo.emitidoEn, datos: recibo.datos });
+  } catch (error) {
+    console.error('Error al obtener el recibo:', error);
+    res.status(500).json({ error: 'Error al obtener el recibo' });
+  }
+});
+
 app.get('/api/pagos/:id', authenticateToken, async (req, res) => {
   try {
     const pago = await prisma.pago.findUnique({
@@ -1220,6 +1264,9 @@ app.put('/api/pagos/:id/registrar-pago', authenticateToken, requireStaff, async 
       include: { auto: { include: { cliente: true } } }
     });
 
+    // Guardar el recibo de esta cuota (antes de que, si era la última, se elimine al cliente)
+    await guardarRecibosSeguro(prisma, [pago.id]);
+
     // Verificar si todas las cuotas del auto están pagadas
     const todosPagos = await prisma.pago.findMany({
       where: { autoId: pago.autoId }
@@ -1306,6 +1353,9 @@ app.put('/api/pagos/:id', authenticateToken, async (req, res) => {
 
     console.log('✅ Pago actualizado:', pago);
 
+    // Cuotas que quedan pagas porque el excedente cubrió toda la cuota siguiente (también llevan recibo)
+    const cuotasCubiertasPorExcedente = [];
+
     // Si se marcó como pagado con excedente, aplicar a la siguiente cuota
     if (updateData.estado === 'pagado' && pago.autoId && updateData.montoPagado) {
       const montoPagado = parseFloat(updateData.montoPagado);
@@ -1339,6 +1389,7 @@ app.put('/api/pagos/:id', authenticateToken, async (req, res) => {
               }
             });
             console.log(`✅ Siguiente cuota #${siguienteCuota.numeroCuota} pagada completamente con excedente`);
+            cuotasCubiertasPorExcedente.push(siguienteCuota.id);
             
             // Si aún queda excedente, podría aplicarse recursivamente
             const excedenteRestante = excedente - montoSiguienteCuota;
@@ -1389,6 +1440,11 @@ app.put('/api/pagos/:id', authenticateToken, async (req, res) => {
           console.log('⚠️ No hay siguiente cuota pendiente para sumar el déficit');
         }
       }
+    }
+
+    // Guardar los recibos de las cuotas que quedaron pagas (antes de que, si era la última, se elimine al cliente)
+    if (updateData.estado === 'pagado' && pago.autoId) {
+      await guardarRecibosSeguro(prisma, [pago.id, ...cuotasCubiertasPorExcedente]);
     }
 
     // Si se marcó como pagado, verificar si todas las cuotas están pagadas
@@ -1512,6 +1568,9 @@ app.put('/api/pagos/:id/devolver-cuota', authenticateToken, requireAdmin, async 
         comprobantes: true 
       }
     });
+
+    // Su recibo ya no corresponde: se borra y el plan vuelve a estar en curso
+    await olvidarReciboDeCuotaSeguro(prisma, pagoId, pagoActual.autoId);
 
     console.log('✅ Cuota devuelta exitosamente:', {
       pagoId,
@@ -1735,6 +1794,9 @@ app.put('/api/comprobantes/:id/estado', authenticateToken, requireStaff, async (
         data: updateData
       });
 
+      // Cuotas que quedan pagas porque el excedente cubrió toda la cuota siguiente (también llevan recibo)
+      const cuotasCubiertasPorExcedente = [];
+
       // Si hay excedente, aplicarlo a la siguiente cuota
       if (montoPagado) {
         const montoPagadoNum = parseFloat(montoPagado);
@@ -1766,6 +1828,7 @@ app.put('/api/comprobantes/:id/estado', authenticateToken, requireStaff, async (
                 }
               });
               console.log(`✅ Siguiente cuota #${siguienteCuota.numeroCuota} pagada completamente con excedente`);
+              cuotasCubiertasPorExcedente.push(siguienteCuota.id);
             } else {
               const nuevoMonto = montoSiguienteCuota - excedente;
               await prisma.pago.update({
@@ -1801,6 +1864,9 @@ app.put('/api/comprobantes/:id/estado', authenticateToken, requireStaff, async (
           }
         }
       }
+
+      // Guardar los recibos (antes de que, si era la última cuota, se elimine al cliente)
+      await guardarRecibosSeguro(prisma, [comprobante.pagoId, ...cuotasCubiertasPorExcedente]);
 
       // Verificar si todas las cuotas del auto están pagadas
       const todosPagos = await prisma.pago.findMany({
