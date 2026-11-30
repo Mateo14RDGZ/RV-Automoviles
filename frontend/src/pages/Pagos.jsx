@@ -9,6 +9,7 @@ import { SkeletonTable } from '../components/SkeletonLoader';
 import { EmptyPagos, EmptySearch, EmptyFilter } from '../components/EmptyStateIllustrated';
 import { prepararComprobante } from '../utils/comprobanteArchivo';
 import { usePolling } from '../utils/usePolling';
+import { useRecibos } from '../utils/enviarRecibo';
 
 const formatReminderUSD = (value) => `USD ${new Intl.NumberFormat('es-UY', {
   minimumFractionDigits: 2,
@@ -18,6 +19,7 @@ const formatReminderUSD = (value) => `USD ${new Intl.NumberFormat('es-UY', {
 const Pagos = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const { descargar: descargarRecibo, enviarPorWhatsApp: enviarReciboWhatsApp, generando: generandoRecibo } = useRecibos(showToast);
   const location = useLocation();
   
   // Helper para verificar si es staff (admin o empleado)
@@ -1223,6 +1225,17 @@ const Pagos = () => {
                                           </button>
                                         )
                                       )}
+                                      {esPagado && (
+                                        <button
+                                          onClick={() => descargarRecibo(pago.id)}
+                                          disabled={generandoRecibo}
+                                          className="btn btn-secondary btn-sm whitespace-nowrap text-xs px-3 py-1.5 flex items-center gap-1 disabled:opacity-50"
+                                          title="Descargar el recibo de esta cuota en PDF"
+                                        >
+                                          <FileText className="w-4 h-4" />
+                                          Recibo
+                                        </button>
+                                      )}
                                       {esPagado && user?.rol === 'admin' && (
                                         <button
                                           onClick={() => handleDevolverCuota(pago)}
@@ -1402,6 +1415,17 @@ const Pagos = () => {
                               Pagar
                             </button>
                           )}
+                          {pago.estado === 'pagado' && (
+                            <button
+                              onClick={() => descargarRecibo(pago.id)}
+                              disabled={generandoRecibo}
+                              className="inline-flex items-center gap-2 px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
+                              title="Descargar el recibo de esta cuota en PDF"
+                            >
+                              <FileText className="w-4 h-4" />
+                              Recibo
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -1500,6 +1524,20 @@ const Pagos = () => {
                         >
                           <Upload className="w-5 h-5" />
                           Pagar con Transferencia
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Recibo - Solo si está pagado */}
+                    {pago.estado === 'pagado' && (
+                      <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                        <button
+                          onClick={() => descargarRecibo(pago.id)}
+                          disabled={generandoRecibo}
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 rounded-lg font-semibold transition-colors disabled:opacity-50"
+                        >
+                          <FileText className="w-5 h-5" />
+                          Descargar recibo
                         </button>
                       </div>
                     )}
@@ -2450,7 +2488,7 @@ const Pagos = () => {
               </p>
 
               <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4 text-center">
-                ¿Deseas notificar al cliente?
+                Elige qué enviarle al cliente
               </p>
 
               {notificarError && (
@@ -2467,7 +2505,22 @@ const Pagos = () => {
                   disabled={loading}
                   className="w-full bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white py-3 px-4 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-105"
                 >
-                  Enviar por WhatsApp
+                  Enviar mensaje por WhatsApp
+                </button>
+
+                <button
+                  onClick={async () => {
+                    const resultado = await enviarReciboWhatsApp(pagoParaNotificar.id, pagoParaNotificar.auto?.cliente);
+                    if (resultado === 'compartido' || resultado === 'descargado') {
+                      setShowNotificarModal(false);
+                      setPagoParaNotificar(null);
+                      setNotificarError(null);
+                    }
+                  }}
+                  disabled={loading || generandoRecibo}
+                  className="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600 text-white py-3 px-4 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transform hover:scale-105"
+                >
+                  {generandoRecibo ? 'Preparando recibo...' : 'Enviar recibo en PDF'}
                 </button>
 
                 <button

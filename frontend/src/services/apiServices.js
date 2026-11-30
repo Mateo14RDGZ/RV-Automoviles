@@ -132,6 +132,13 @@ export const dashboardService = {
   },
 };
 
+export const recibosService = {
+  obtener: async (pagoId) => {
+    const response = await api.get(`/pagos/${pagoId}/recibo`);
+    return response.data;
+  },
+};
+
 export const comprobantesService = {
   subir: async (pagoId, archivoBase64, tipoArchivo) => {
     const response = await api.post('/comprobantes', {

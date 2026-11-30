@@ -20,9 +20,11 @@ import {
 import { useToast } from '../context/ToastContext';
 import { SkeletonStatCard, SkeletonTable, SkeletonChart } from '../components/SkeletonLoader';
 import ComprobanteArchivo from '../components/ComprobanteArchivo';
+import { useRecibos } from '../utils/enviarRecibo';
 
 const Dashboard = () => {
   const { showToast } = useToast();
+  const { enviarPorWhatsApp: enviarReciboWhatsApp, generando: generandoRecibo } = useRecibos(showToast);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notificaciones, setNotificaciones] = useState([]);
@@ -650,20 +652,41 @@ const Dashboard = () => {
                 </div>
               </div>
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 text-center">
-                ✅ ¡Pago Confirmado!
+                Pago confirmado
               </h3>
               <p className="text-gray-600 dark:text-gray-300 mb-6 text-center">
                 La cuota #{pagoAprobado.numeroCuota} de {pagoAprobado.auto?.cliente?.nombre || 'cliente'} ha sido marcada como pagada.
               </p>
+              
+              <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4 text-center">
+              
+                Elige qué enviarle al cliente
+              
+              </p>
+
               
               <div className="space-y-3">
                 <button
                   onClick={enviarWhatsAppConfirmacion}
                   className="w-full bg-green-500 hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700 text-white py-3 px-4 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:scale-105"
                 >
-                  <span className="text-xl">💬</span> Enviar WhatsApp
+                  Enviar mensaje por WhatsApp
                 </button>
                 
+                <button
+                  onClick={async () => {
+                    const resultado = await enviarReciboWhatsApp(pagoAprobado.id, pagoAprobado.auto?.cliente);
+                    if (resultado === 'compartido' || resultado === 'descargado') {
+                      setMostrarModalWhatsApp(false);
+                      setPagoAprobado(null);
+                    }
+                  }}
+                  disabled={generandoRecibo}
+                  className="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600 text-white py-3 px-4 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl "
+                >
+                  {generandoRecibo ? 'Preparando recibo...' : 'Enviar recibo en PDF'}
+                </button>
+
                 <button
                   onClick={() => {
                     setMostrarModalWhatsApp(false);
