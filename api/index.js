@@ -51,6 +51,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Cargar Prisma client (mock o real según configuración)
 const prisma = require('./lib/prisma');
+const { armarDatosAuto } = require('./lib/autos');
 
 // Middleware de autenticación
 const authenticateToken = (req, res, next) => {
@@ -549,89 +550,42 @@ app.post('/api/autos', authenticateToken, requireStaff, async (req, res) => {
 
 app.put('/api/autos/:id', authenticateToken, requireStaff, async (req, res) => {
   try {
-    const { 
-      marca, 
-      modelo, 
-      anio, 
-      matricula, 
-      precio, 
-      estado, 
-      clienteId,
-      // Nuevos campos
-      kilometraje,
-      color,
-      departamento,
-      tipoDocumento,
-      valorPatente,
-      escribana
-    } = req.body;
-
-    // Si no hay matrícula o está vacía, usar "0km"
-    const matriculaFinal = !matricula || matricula.trim() === '' ? '0km' : matricula.trim();
+    // Solo se actualizan los campos que vienen en el pedido; los demás quedan como estaban.
+    const data = armarDatosAuto(req.body);
+    const autoId = parseInt(req.params.id);
 
     // Validar que la matrícula no esté duplicada (excepto "0km")
-    if (matriculaFinal !== '0km') {
+    if (data.matricula !== undefined && data.matricula !== '0km') {
       const autoExistente = await prisma.auto.findFirst({
-        where: { 
-          matricula: matriculaFinal,
-          NOT: { id: parseInt(req.params.id) }
+        where: {
+          matricula: data.matricula,
+          NOT: { id: autoId }
         }
       });
-      
+
       if (autoExistente) {
         return res.status(400).json({ error: 'Ya existe un auto con esta matrícula' });
       }
     }
 
-    // Intentar actualizar el auto con todos los campos
     let auto;
     try {
       auto = await prisma.auto.update({
-        where: { id: parseInt(req.params.id) },
-        data: {
-          marca,
-          modelo,
-          anio: parseInt(anio),
-          matricula: matriculaFinal,
-          precio: parseFloat(precio),
-          estado,
-          clienteId: clienteId ? parseInt(clienteId) : null,
-          // Nuevos campos adicionales
-          kilometraje: kilometraje ? parseInt(kilometraje) : null,
-          color: color || null,
-          departamento: departamento || null,
-          tipoDocumento: tipoDocumento || null,
-          valorPatente: valorPatente ? parseFloat(valorPatente) : null,
-          escribana: escribana || null
-        },
+        where: { id: autoId },
+        data,
         include: { cliente: true }
       });
     } catch (updateError) {
       // Si falla por el campo escribana (columna no existe), intentar sin ese campo
       if (updateError.message && updateError.message.includes('escribana')) {
-        console.log('⚠️ Campo escribana no disponible, actualizando auto sin ese campo');
+        console.log('Campo escribana no disponible, actualizando auto sin ese campo');
+        const { escribana, ...sinEscribana } = data;
         auto = await prisma.auto.update({
-          where: { id: parseInt(req.params.id) },
-          data: {
-            marca,
-            modelo,
-            anio: parseInt(anio),
-            matricula: matriculaFinal,
-            precio: parseFloat(precio),
-            estado,
-            clienteId: clienteId ? parseInt(clienteId) : null,
-            // Nuevos campos adicionales
-            kilometraje: kilometraje ? parseInt(kilometraje) : null,
-            color: color || null,
-            departamento: departamento || null,
-            tipoDocumento: tipoDocumento || null,
-            valorPatente: valorPatente ? parseFloat(valorPatente) : null
-            // escribana omitido si la columna no existe
-          },
+          where: { id: autoId },
+          data: sinEscribana,
           include: { cliente: true }
         });
       } else {
-        // Si es otro error, relanzarlo
         throw updateError;
       }
     }
