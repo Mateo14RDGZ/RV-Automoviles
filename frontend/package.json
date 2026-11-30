@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "vercel-build": "vite build --mode production",
     "generate-icons": "node generate-icons-from-image.js",
-    "validate-pwa": "node validate-pwa.js"
+    "validate-pwa": "node validate-pwa.js",
+    "test": "node test/index.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.1",

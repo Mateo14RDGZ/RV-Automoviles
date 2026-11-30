@@ -1,5 +1,5 @@
 // Informes PDF de gestión (clientes, pagos y resumen general) pensados para leerse de un vistazo.
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { formatCurrency } from './format';
 import { addPDFFooter, getPDFFileName } from './pdfHelper';

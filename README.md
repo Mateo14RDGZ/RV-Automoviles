@@ -6,6 +6,20 @@ Aplicación web moderna que permite gestionar clientes, vehículos, pagos y repo
 
 ---
 
+## Estado actual del proyecto
+
+> La mayor parte de este README quedó de una versión de demostración anterior. Lo siguiente describe cómo funciona hoy.
+
+- **Sitio** (`frontend/`): React + Vite. **Servidor** (`api/`): Express + Prisma sobre PostgreSQL (Neon). Se publica en Vercel desde la rama `main`.
+- **Pruebas automáticas:** `npm test` en la raíz (o dentro de `api/` y `frontend/`). También corren solas en GitHub en cada cambio (`.github/workflows/pruebas.yml`).
+- **Cambios en la base de datos:** Vercel NO aplica migraciones. Si un cambio agrega columnas o tablas, hay que aplicarlas a mano **antes** de publicar el código:
+  1. Con `DATABASE_URL` apuntando a producción, ejecutar `npm run db:verificar` (en `api/`) para ver si faltan migraciones.
+  2. Si faltan: `npm run prisma:migrate:deploy`. Si la base no tiene historial de migraciones, aplicar el SQL de `api/prisma/migrations/<carpeta>/migration.sql` a mano.
+  3. Recién entonces publicar el código.
+- **Dos repositorios:** el de producción es `RV-Automoviles` (de ahí sale lo que publica Vercel). `rv-testing` es una copia de pruebas: no usarla para cambios reales.
+
+---
+
 > **⚠️ VERSIÓN DEMO - SIN BASE DE DATOS EXTERNA**: Esta versión funciona completamente con datos simulados en memoria. No requiere PostgreSQL, MySQL ni ninguna base de datos externa. Perfecta para demos y presentaciones.
 >
 > **📖 [Guía Rápida de Deploy en Modo Demo →](./DEMO_MODE_README.md)**

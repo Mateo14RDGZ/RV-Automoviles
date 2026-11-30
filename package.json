@@ -14,7 +14,9 @@
     "setup": "node setup-database.js",
     "db:setup": "cd api && npx prisma generate --schema=./prisma/schema.prisma && npx prisma db push --schema=./prisma/schema.prisma",
     "db:seed": "cd api && node prisma/seed.js",
-    "db:check": "node setup-database.js"
+    "db:check": "node setup-database.js",
+    "test": "cd api && npm test && cd ../frontend && npm test",
+    "db:verificar": "cd api && npm run db:verificar"
   },
   "keywords": [
     "automanager",
