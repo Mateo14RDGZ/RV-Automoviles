@@ -959,11 +959,27 @@ app.get('/api/pagos', authenticateToken, async (req, res) => {
       ]
     });
 
-    console.log('✅ Pagos encontrados:', pagos.length, '- Estados:', pagos.map(p => p.estado).join(', '));
+    console.log('Pagos encontrados:', pagos.length);
     res.json(pagos);
   } catch (error) {
     console.error('Error obteniendo pagos:', error);
     res.status(500).json({ error: 'Error al obtener pagos' });
+  }
+});
+
+// Cantidad de cuotas vencidas (pendientes con fecha pasada). Solo cuenta: es mucho más liviana que
+// traer todas las cuotas, y la usa el menú lateral cada 30 segundos.
+app.get('/api/pagos/vencidas/cantidad', authenticateToken, async (req, res) => {
+  try {
+    const where = { estado: 'pendiente', fechaVencimiento: { lt: new Date() } };
+    if (req.user.rol === 'cliente' && req.user.clienteId) {
+      where.auto = { clienteId: req.user.clienteId };
+    }
+    const cantidad = await prisma.pago.count({ where });
+    res.json({ cantidad });
+  } catch (error) {
+    console.error('Error contando cuotas vencidas:', error);
+    res.status(500).json({ error: 'Error al contar cuotas vencidas' });
   }
 });
 

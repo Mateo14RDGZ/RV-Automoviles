@@ -21,11 +21,35 @@ import Reportes from './pages/Reportes';
 import ClienteDashboard from './pages/ClienteDashboard';
 import HistorialPagos from './pages/HistorialPagos';
 
+// La pantalla de carga se muestra al abrir la app; al recargar la página en la misma sesión se omite.
+const SPLASH_KEY = 'rv-splash-visto';
+const splashYaVisto = () => {
+  try {
+    return sessionStorage.getItem(SPLASH_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const marcarSplashVisto = () => {
+  try {
+    sessionStorage.setItem(SPLASH_KEY, '1');
+  } catch {
+    // sin sessionStorage: se mostrará de nuevo, sin otras consecuencias
+  }
+};
+
 function App() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => !splashYaVisto());
 
   if (showSplash) {
-    return <SplashScreen onFinish={() => setShowSplash(false)} />;
+    return (
+      <SplashScreen
+        onFinish={() => {
+          marcarSplashVisto();
+          setShowSplash(false);
+        }}
+      />
+    );
   }
 
   return (

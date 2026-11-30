@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from '../services/api';
+import { usePolling } from '../utils/usePolling';
 
 const Layout = () => {
   const { user, logout } = useAuth();
@@ -26,19 +27,11 @@ const Layout = () => {
   const [cuotasVencidas, setCuotasVencidas] = useState(0);
   const isStaff = user?.rol === 'admin' || user?.rol === 'empleado';
 
-  // Cargar cuotas vencidas para staff
+  // Cargar cuotas vencidas para staff y actualizar cada 30 segundos (solo con la pestaña a la vista)
   useEffect(() => {
-    if (isStaff) {
-      loadCuotasVencidas();
-      
-      // Actualizar cada 30 segundos
-      const interval = setInterval(() => {
-        loadCuotasVencidas();
-      }, 30000);
-
-      return () => clearInterval(interval);
-    }
+    if (isStaff) loadCuotasVencidas();
   }, [isStaff]);
+  usePolling(() => loadCuotasVencidas(), 30000, isStaff);
 
   // Atajo Shift+L: alterna modo claro/oscuro (no actúa mientras se escribe en un campo)
   useEffect(() => {
@@ -56,10 +49,8 @@ const Layout = () => {
 
   const loadCuotasVencidas = async () => {
     try {
-      const response = await api.get('/pagos', {
-        params: { vencidos: 'true' }
-      });
-      setCuotasVencidas(response.data.length);
+      const response = await api.get('/pagos/vencidas/cantidad');
+      setCuotasVencidas(response.data.cantidad);
     } catch (error) {
       console.error('Error al cargar cuotas vencidas:', error);
     }

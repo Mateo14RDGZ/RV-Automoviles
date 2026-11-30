@@ -8,6 +8,7 @@ import { CreditCard, Plus, AlertCircle, CheckCircle, Calendar, DollarSign, User,
 import { SkeletonTable } from '../components/SkeletonLoader';
 import { EmptyPagos, EmptySearch, EmptyFilter } from '../components/EmptyStateIllustrated';
 import { prepararComprobante } from '../utils/comprobanteArchivo';
+import { usePolling } from '../utils/usePolling';
 
 const formatReminderUSD = (value) => `USD ${new Intl.NumberFormat('es-UY', {
   minimumFractionDigits: 2,
@@ -86,21 +87,8 @@ const Pagos = () => {
     loadInitialData(initialFilter);
   }, []);
 
-  // Auto-refresh para clientes: actualizar datos cada 30 segundos
-  useEffect(() => {
-    if (!isStaff) {
-      console.log('🔄 Auto-refresh activado para cliente (cada 30s)');
-      const interval = setInterval(() => {
-        console.log('🔄 Actualizando datos automáticamente...');
-        handleFilter(filter);
-      }, 30000); // 30 segundos
-
-      return () => {
-        console.log('🛑 Auto-refresh desactivado');
-        clearInterval(interval);
-      };
-    }
-  }, [user, filter]);
+  // Auto-refresh para clientes: actualizar datos cada 30 segundos (solo con la pestaña a la vista)
+  usePolling(() => handleFilter(filter), 30000, !isStaff);
 
   // Recalcular monto por cuota cuando cambien las cuotas personalizadas
   useEffect(() => {

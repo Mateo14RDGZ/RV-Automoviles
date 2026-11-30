@@ -16,10 +16,10 @@ const prismaClientSingleton = () => {
     process.env.DATABASE_URL = process.env.POSTGRES_PRISMA_URL;
   }
 
-  console.log('🔗 Conectando a base de datos:', databaseUrl.substring(0, 30) + '...');
-
+  // Las consultas SQL solo se registran si se pide explícitamente (PRISMA_LOG_QUERIES=true):
+  // generan mucho ruido y muestran datos de clientes en los registros.
   return new PrismaClient({
-    log: ['query', 'error', 'warn', 'info'],
+    log: process.env.PRISMA_LOG_QUERIES === 'true' ? ['query', 'error', 'warn', 'info'] : ['error', 'warn'],
     errorFormat: 'pretty',
   });
 };
