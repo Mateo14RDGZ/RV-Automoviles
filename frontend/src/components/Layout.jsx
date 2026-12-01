@@ -48,6 +48,21 @@ const Layout = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleTheme]);
 
+  // Atajo Shift+A (solo administrador): abre la sección de auxilio, que no figura en el menú
+  useEffect(() => {
+    if (user?.rol !== 'admin') return undefined;
+    const handleKeyDown = (e) => {
+      if (e.code !== 'KeyA' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const el = e.target;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
+      e.preventDefault();
+      navigate('/auxilio');
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [user?.rol, navigate]);
+
   const loadCuotasVencidas = async () => {
     try {
       const response = await api.get('/pagos/vencidas/cantidad');
@@ -76,7 +91,6 @@ const Layout = () => {
         { to: '/pagos', icon: CreditCard, label: 'Pagos' },
         { to: '/comprobantes', icon: Receipt, label: 'Comprobantes' },
         { to: '/reportes', icon: FileText, label: 'Reportes' },
-        { to: '/auxilio', icon: Truck, label: 'Auxilio' },
       ];
     }
     
