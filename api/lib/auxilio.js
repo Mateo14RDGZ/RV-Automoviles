@@ -230,6 +230,9 @@ const crearRouterAuxilio = (prisma) => {
       const { error, datos } = prepararTrabajo(req.body || {}, { exigirTipo: true });
       if (error) return res.status(400).json({ error });
       if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
+      if (req.user.rol === 'chofer' && datos.total <= 0) {
+        return res.status(400).json({ error: 'Ingresá cuánto cobraste (movida, km extras u otros)' });
+      }
       const trabajo = await prisma.trabajoAuxilio.create({
         data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: await nombreDe(req.user) }
       });

@@ -9,6 +9,7 @@ import { descargarExcelAuxilio, TITULOS_AUXILIO } from '../utils/auxilioExcel';
 import SelectorMes from '../components/auxilio/SelectorMes';
 import Gastos from '../components/auxilio/Gastos';
 import Reportes from '../components/auxilio/Reportes';
+import ChoferInicio from '../components/auxilio/ChoferInicio';
 import {
   hoy, mesActualLocal, restarMeses, rangoDelMes, fechaCorta, importe, aNumero, nombrePeriodo
 } from '../utils/auxilioFormato';
@@ -22,7 +23,7 @@ const Etiqueta = ({ children }) => (
   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{children}</label>
 );
 
-const Auxilio = () => {
+const AuxilioAdmin = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
   const esAdmin = user?.rol === 'admin';
@@ -673,6 +674,12 @@ const Auxilio = () => {
       />
     </div>
   );
+};
+
+// Los choferes tienen una pantalla aparte, mucho más simple
+const Auxilio = () => {
+  const { user } = useAuth();
+  return user?.rol === 'chofer' ? <ChoferInicio /> : <AuxilioAdmin />;
 };
 
 export default Auxilio;

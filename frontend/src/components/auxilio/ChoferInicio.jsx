@@ -1,0 +1,139 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Truck, Fuel } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
+import { auxilioService } from '../../services/apiServices';
+import SelectorMes from './SelectorMes';
+import NuevoViaje from './NuevoViaje';
+import NuevoGasto from './NuevoGasto';
+import { mesActualLocal, restarMeses, rangoDelMes, fechaCorta, importe, textoCategoria, nombrePeriodo } from '../../utils/auxilioFormato';
+
+// Pantalla de los choferes: dos botones grandes y la lista de lo que cargaron.
+const ChoferInicio = () => {
+  const { showToast } = useToast();
+  const [nombre, setNombre] = useState('');
+  const [ventana, setVentana] = useState(() => ({ mesActual: mesActualLocal(), primerMesActivo: restarMeses(mesActualLocal(), 2) }));
+  const [mes, setMes] = useState(mesActualLocal());
+  const [viajes, setViajes] = useState([]);
+  const [gastos, setGastos] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [viajeAbierto, setViajeAbierto] = useState(false);
+  const [gastoAbierto, setGastoAbierto] = useState(false);
+
+  useEffect(() => {
+    auxilioService.yo().then((d) => {
+      setNombre((d.nombre || '').split(' ')[0]);
+      if (d.mesActual && d.primerMesActivo) setVentana({ mesActual: d.mesActual, primerMesActivo: d.primerMesActivo });
+    }).catch(() => {});
+  }, []);
+
+  const cargar = useCallback(async () => {
+    setCargando(true);
+    setErrorCarga('');
+    try {
+      const rango = rangoDelMes(mes);
+      const [v, g] = await Promise.all([auxilioService.trabajos(rango), auxilioService.gastos(rango)]);
+      setViajes(v);
+      setGastos(g);
+    } catch (error) {
+      setViajes([]);
+      setGastos([]);
+      setErrorCarga(error.message || 'No se pudo cargar. Revisá tu conexión e intentá de nuevo.');
+    } finally {
+      setCargando(false);
+    }
+  }, [mes]);
+
+  useEffect(() => { cargar(); }, [cargar]);
+
+  return (
+    <div className="space-y-5 md:space-y-6">
+      <div>
+        <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white">Hola{nombre ? `, ${nombre}` : ''}</h1>
+        <p className="text-lg text-gray-600 dark:text-gray-400 mt-1">¿Qué querés cargar?</p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button
+          onClick={() => setViajeAbierto(true)}
+          className="btn btn-primary flex items-center justify-center gap-3 py-6 text-2xl font-extrabold rounded-2xl"
+        >
+          <Truck className="w-8 h-8" /> Nuevo viaje
+        </button>
+        <button
+          onClick={() => setGastoAbierto(true)}
+          className="btn btn-secondary flex items-center justify-center gap-3 py-6 text-2xl font-extrabold rounded-2xl"
+        >
+          <Fuel className="w-8 h-8" /> Nuevo gasto
+        </button>
+      </div>
+
+      <div className="card p-4 md:p-5">
+        <SelectorMes mes={mes} onChange={setMes} ventana={ventana} esAdmin={false} />
+      </div>
+
+      {errorCarga ? (
+        <div className="card p-6 text-center text-lg text-red-600 dark:text-red-400">{errorCarga}</div>
+      ) : cargando ? (
+        <div className="card p-10 flex justify-center">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600"></div>
+        </div>
+      ) : (
+        <>
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Mis viajes de {nombrePeriodo(mes)} ({viajes.length})</h2>
+            {viajes.length === 0 ? (
+              <div className="card p-6 text-center text-lg text-gray-500 dark:text-gray-400">
+                Todavía no cargaste viajes. Tocá <strong>Nuevo viaje</strong> para empezar.
+              </div>
+            ) : (
+              viajes.map((t) => (
+                <div key={t.id} className="card p-4 space-y-1 hover:translate-y-0">
+                  <div className="flex justify-between items-start gap-3">
+                    <div>
+                      <div className="text-xl font-bold text-gray-900 dark:text-white">{t.matricula}</div>
+                      <div className="text-base text-gray-600 dark:text-gray-400">{t.marca}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xl font-extrabold text-primary-700 dark:text-primary-400">{importe(t.total)}</div>
+                      <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full ${t.tipo === 'seguro' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300'}`}>
+                        {t.tipo === 'seguro' ? 'Seguro' : 'Particular'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-base text-gray-700 dark:text-gray-300">{t.origen}{t.destino ? ` a ${t.destino}` : ''}</div>
+                  <div className="text-sm text-gray-500 dark:text-gray-400">{fechaCorta(t.fecha)}</div>
+                </div>
+              ))
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Mis gastos de {nombrePeriodo(mes)} ({gastos.length})</h2>
+            {gastos.length === 0 ? (
+              <div className="card p-6 text-center text-lg text-gray-500 dark:text-gray-400">
+                Todavía no cargaste gastos. Tocá <strong>Nuevo gasto</strong> para cargar gasoil u otro gasto.
+              </div>
+            ) : (
+              gastos.map((g) => (
+                <div key={g.id} className="card p-4 space-y-1 hover:translate-y-0">
+                  <div className="flex justify-between items-start gap-3">
+                    <div className="text-xl font-bold text-gray-900 dark:text-white">{textoCategoria(g.categoria)}</div>
+                    <div className="text-xl font-extrabold text-gray-900 dark:text-white">{importe(g.monto)}</div>
+                  </div>
+                  {g.descripcion && <div className="text-base text-gray-700 dark:text-gray-300 break-words">{g.descripcion}</div>}
+                  <div className="text-sm text-gray-500 dark:text-gray-400">{fechaCorta(g.fecha)}{g.litros ? ` - ${g.litros} litros` : ''}</div>
+                </div>
+              ))
+            )}
+          </section>
+        </>
+      )}
+
+      <NuevoViaje isOpen={viajeAbierto} onClose={() => setViajeAbierto(false)} onGuardado={cargar} ventana={ventana} showToast={showToast} />
+      <NuevoGasto isOpen={gastoAbierto} onClose={() => setGastoAbierto(false)} onGuardado={cargar} ventana={ventana} showToast={showToast} />
+    </div>
+  );
+};
+
+export default ChoferInicio;
