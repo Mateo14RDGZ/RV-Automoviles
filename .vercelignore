@@ -14,6 +14,16 @@ api/routes/**
 api/middleware
 api/middleware/**
 
+# Scripts y pruebas de desarrollo dentro de api/ (Vercel cuenta cada .js de api/ como una funcion
+# y el plan gratuito permite 12 como maximo; en produccion solo hacen falta index.js y lib/)
+api/test/
+api/scripts/
+api/prisma/seed.js
+api/generar-hash-password.js
+api/migrar-pagado-a-vendido.js
+api/regenerar-passwords-clientes.js
+api/test-client-login.js
+
 # Archivos de prueba y desarrollo
 *.test.js
 *.spec.js
