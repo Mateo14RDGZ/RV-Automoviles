@@ -10,6 +10,9 @@ const AdminOnlyRoute = () => {
     if (user?.rol === 'empleado') {
       return <Navigate to="/empleado-dashboard" replace />;
     }
+    if (user?.rol === 'chofer') {
+      return <Navigate to="/auxilio" replace />;
+    }
     return <Navigate to="/mi-dashboard" replace />;
   }
   

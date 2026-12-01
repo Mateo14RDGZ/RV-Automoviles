@@ -1,8 +1,9 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const PrivateRoute = () => {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, user } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -10,6 +11,11 @@ const PrivateRoute = () => {
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
       </div>
     );
+  }
+
+  // Los choferes del camión solo usan la sección de auxilio
+  if (isAuthenticated && user?.rol === 'chofer' && !location.pathname.startsWith('/auxilio')) {
+    return <Navigate to="/auxilio" replace />;
   }
 
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" />;

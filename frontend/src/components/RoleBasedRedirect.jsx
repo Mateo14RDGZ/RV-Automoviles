@@ -13,6 +13,11 @@ const RoleBasedRedirect = () => {
     return <Navigate to="/empleado-dashboard" replace />;
   }
   
+  // Los choferes del camión van a la sección de auxilio
+  if (user?.rol === 'chofer') {
+    return <Navigate to="/auxilio" replace />;
+  }
+
   // Los clientes van a su dashboard personal
   return <Navigate to="/mi-dashboard" replace />;
 };

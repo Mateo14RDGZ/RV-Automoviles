@@ -13,7 +13,8 @@ import {
   X,
   TrendingUp,
   AlertCircle,
-  Receipt
+  Receipt,
+  Truck
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from '../services/api';
@@ -75,6 +76,7 @@ const Layout = () => {
         { to: '/pagos', icon: CreditCard, label: 'Pagos' },
         { to: '/comprobantes', icon: Receipt, label: 'Comprobantes' },
         { to: '/reportes', icon: FileText, label: 'Reportes' },
+        { to: '/auxilio', icon: Truck, label: 'Auxilio' },
       ];
     }
     
@@ -88,6 +90,11 @@ const Layout = () => {
       ];
     }
     
+    // Chofer del camión de auxilio: solo ve su sección
+    if (user?.rol === 'chofer') {
+      return [{ to: '/auxilio', icon: Truck, label: 'Auxilio' }];
+    }
+
     // Cliente
     return [
       { to: '/mi-dashboard', icon: TrendingUp, label: 'Mi Escritorio' },
@@ -165,7 +172,7 @@ const Layout = () => {
                   {user?.nombre || user?.email}
                 </p>
                 <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  {user?.rol === 'admin' ? 'Administrador' : user?.rol === 'empleado' ? 'Empleado' : 'Cliente'}
+                  {user?.rol === 'admin' ? 'Administrador' : user?.rol === 'empleado' ? 'Empleado' : user?.rol === 'chofer' ? 'Chofer' : 'Cliente'}
                 </p>
               </div>
               <button
@@ -271,7 +278,7 @@ const Layout = () => {
                     {user?.nombre || user?.email}
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                    {user?.rol === 'admin' ? 'Administrador' : user?.rol === 'empleado' ? 'Empleado' : 'Cliente'}
+                    {user?.rol === 'admin' ? 'Administrador' : user?.rol === 'empleado' ? 'Empleado' : user?.rol === 'chofer' ? 'Chofer' : 'Cliente'}
                   </p>
                 </div>
                 <button

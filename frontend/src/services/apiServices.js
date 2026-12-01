@@ -179,3 +179,17 @@ export const comprobantesService = {
     return response.data;
   },
 };
+export const auxilioService = {
+  yo: async () => (await api.get('/auxilio/yo')).data,
+  trabajos: async (params) => (await api.get('/auxilio/trabajos', { params })).data,
+  crearTrabajo: async (data) => (await api.post('/auxilio/trabajos', data)).data,
+  editarTrabajo: async (id, data) => (await api.put(`/auxilio/trabajos/${id}`, data)).data,
+  borrarTrabajo: async (id) => (await api.delete(`/auxilio/trabajos/${id}`)).data,
+  config: async () => (await api.get('/auxilio/config')).data,
+  guardarConfig: async (tipo, data) => (await api.put(`/auxilio/config/${tipo}`, data)).data,
+  choferes: async () => (await api.get('/auxilio/choferes')).data,
+  crearChofer: async (data) => (await api.post('/auxilio/choferes', data)).data,
+  cambiarPasswordChofer: async (usuarioId, password) =>
+    (await api.put(`/auxilio/choferes/${usuarioId}/password`, { password })).data,
+  borrarChofer: async (usuarioId) => (await api.delete(`/auxilio/choferes/${usuarioId}`)).data,
+};

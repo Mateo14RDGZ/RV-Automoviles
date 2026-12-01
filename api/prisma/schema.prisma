@@ -14,7 +14,7 @@ model Usuario {
   id        Int      @id @default(autoincrement())
   email     String
   password  String
-  rol       String   @default("admin") // "admin", "empleado" o "cliente"
+  rol       String   @default("admin") // "admin", "empleado", "cliente" o "chofer"
   clienteId Int?     @unique
   cliente   Cliente? @relation(fields: [clienteId], references: [id])
   createdAt DateTime @default(now())
@@ -135,4 +135,45 @@ model ReciboPago {
   eliminarDesde DateTime? // Se completa cuando termina el plan del auto: desde esa fecha se borra el recibo
 
   @@index([autoId])
+}
+
+// Trabajos del camion de auxilio (planilla de seguros y planilla de uso particular)
+model TrabajoAuxilio {
+  id               Int      @id @default(autoincrement())
+  tipo             String   // "seguro" o "particular"
+  fecha            DateTime
+  matricula        String
+  marca            String
+  origen           String
+  destino          String?
+  movida           Float?
+  kmExtras         Float?
+  peajes           Boolean  @default(false)
+  otros            Float?
+  total            Float    @default(0)
+  observaciones    String?
+  cargadoPorId     Int?
+  cargadoPorNombre String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([tipo, fecha])
+  @@index([cargadoPorId])
+}
+
+// Datos del encabezado de cada planilla de auxilio
+model AuxilioConfig {
+  tipo        String  @id // "seguro" o "particular"
+  nombre      String?
+  localidad   String?
+  valorMovida Float?
+  valorKmExtra Float?
+}
+
+// Nombre de las personas que manejan el camion de auxilio (cada una tiene un usuario con rol "chofer")
+model ChoferAuxilio {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int      @unique
+  nombre    String
+  createdAt DateTime @default(now())
 }

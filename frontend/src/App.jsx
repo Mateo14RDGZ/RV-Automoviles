@@ -20,6 +20,7 @@ import Comprobantes from './pages/Comprobantes';
 import Reportes from './pages/Reportes';
 import ClienteDashboard from './pages/ClienteDashboard';
 import HistorialPagos from './pages/HistorialPagos';
+import Auxilio from './pages/Auxilio';
 
 // La pantalla de carga se muestra al abrir la app; al recargar la página en la misma sesión se omite.
 const SPLASH_KEY = 'rv-splash-visto';
@@ -79,6 +80,9 @@ function App() {
                   <Route path="/clientes" element={<Clientes />} />
                   <Route path="/pagos" element={<Pagos />} />
                   <Route path="/comprobantes" element={<Comprobantes />} />
+
+                  {/* Servicio de auxilio (camión): administrador y choferes */}
+                  <Route path="/auxilio" element={<Auxilio />} />
                   
                   {/* Ruta para clientes */}
                   <Route path="/mi-dashboard" element={<ClienteDashboard />} />

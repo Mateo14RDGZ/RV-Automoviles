@@ -1,0 +1,647 @@
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Truck, Plus, Download, Pencil, Trash2, Settings, UserPlus, KeyRound, MapPin } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { auxilioService } from '../services/apiServices';
+import Modal from '../components/Modal';
+import ConfirmDialog from '../components/ConfirmDialog';
+import { descargarExcelAuxilio, nombrePeriodo, TITULOS_AUXILIO } from '../utils/auxilioExcel';
+
+const pad = (n) => String(n).padStart(2, '0');
+const hoy = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const mesActual = () => hoy().slice(0, 7);
+const rangoDelMes = (mes) => {
+  const [anio, m] = mes.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(anio, m, 0)).getUTCDate();
+  return { desde: `${mes}-01`, hasta: `${mes}-${pad(ultimo)}` };
+};
+const fechaCorta = (texto) => {
+  const [anio, mes, dia] = String(texto).slice(0, 10).split('-');
+  return `${dia}/${mes}/${anio}`;
+};
+const importe = (valor) =>
+  valor === null || valor === undefined || valor === ''
+    ? '-'
+    : `$ ${new Intl.NumberFormat('es-UY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(valor))}`;
+const aNumero = (texto) => {
+  const n = Number(String(texto ?? '').replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+};
+
+const FORM_VACIO = () => ({
+  fecha: hoy(), matricula: '', marca: '', origen: '', destino: '',
+  movida: '', kmExtras: '', peajes: false, otros: '', observaciones: ''
+});
+
+const Etiqueta = ({ children }) => (
+  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{children}</label>
+);
+
+const Auxilio = () => {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const esAdmin = user?.rol === 'admin';
+
+  const [pestana, setPestana] = useState('seguro'); // seguro | particular | choferes
+  const [mes, setMes] = useState(mesActual());
+  const [trabajos, setTrabajos] = useState([]);
+  const [config, setConfig] = useState({ seguro: {}, particular: {} });
+  const [nombreUsuario, setNombreUsuario] = useState('');
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [filtroChofer, setFiltroChofer] = useState('todos');
+  const [exportando, setExportando] = useState(false);
+
+  const [formAbierto, setFormAbierto] = useState(false);
+  const [editando, setEditando] = useState(null);
+  const [form, setForm] = useState(FORM_VACIO());
+  const [guardando, setGuardando] = useState(false);
+  const [aBorrar, setABorrar] = useState(null);
+
+  const [configAbierto, setConfigAbierto] = useState(false);
+  const [formConfig, setFormConfig] = useState({ nombre: '', localidad: '', valorMovida: '', valorKmExtra: '' });
+
+  const [choferes, setChoferes] = useState([]);
+  const [choferNuevoAbierto, setChoferNuevoAbierto] = useState(false);
+  const [formChofer, setFormChofer] = useState({ nombre: '', email: '', password: '' });
+  const [passAbierto, setPassAbierto] = useState(null);
+  const [passNueva, setPassNueva] = useState('');
+  const [choferABorrar, setChoferABorrar] = useState(null);
+
+  const tipo = pestana === 'choferes' ? null : pestana;
+
+  const cargarTrabajos = useCallback(async () => {
+    if (!tipo) return;
+    setCargando(true);
+    setErrorCarga('');
+    try {
+      const { desde, hasta } = rangoDelMes(mes);
+      setTrabajos(await auxilioService.trabajos({ tipo, desde, hasta }));
+    } catch (error) {
+      setTrabajos([]);
+      setErrorCarga(error.message || 'No se pudieron cargar los trabajos');
+    } finally {
+      setCargando(false);
+    }
+  }, [tipo, mes]);
+
+  const cargarChoferes = useCallback(async () => {
+    try {
+      setChoferes(await auxilioService.choferes());
+    } catch (error) {
+      showToast(error.message || 'No se pudieron cargar los choferes', 'error');
+    }
+  }, [showToast]);
+
+  useEffect(() => { cargarTrabajos(); }, [cargarTrabajos]);
+
+  useEffect(() => {
+    auxilioService.yo().then((d) => setNombreUsuario(d.nombre || '')).catch(() => {});
+    auxilioService.config().then(setConfig).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (esAdmin && pestana === 'choferes') cargarChoferes();
+  }, [esAdmin, pestana, cargarChoferes]);
+
+  // Al cambiar de pestana o de mes se limpia el filtro por chofer
+  useEffect(() => { setFiltroChofer('todos'); }, [pestana, mes]);
+
+  const choferesEnLista = useMemo(() => {
+    const mapa = new Map();
+    trabajos.forEach((t) => { if (t.cargadoPorId) mapa.set(String(t.cargadoPorId), t.cargadoPorNombre); });
+    return [...mapa.entries()];
+  }, [trabajos]);
+
+  const visibles = useMemo(
+    () => (filtroChofer === 'todos' ? trabajos : trabajos.filter((t) => String(t.cargadoPorId) === filtroChofer)),
+    [trabajos, filtroChofer]
+  );
+  const totalPeriodo = useMemo(() => visibles.reduce((suma, t) => suma + (Number(t.total) || 0), 0), [visibles]);
+
+  const totalForm = aNumero(form.movida) + aNumero(form.kmExtras) + aNumero(form.otros);
+
+  const abrirNuevo = () => {
+    setEditando(null);
+    setForm(FORM_VACIO());
+    setFormAbierto(true);
+  };
+
+  const abrirEditar = (t) => {
+    setEditando(t);
+    setForm({
+      fecha: t.fecha, matricula: t.matricula, marca: t.marca, origen: t.origen, destino: t.destino || '',
+      movida: t.movida ?? '', kmExtras: t.kmExtras ?? '', peajes: !!t.peajes, otros: t.otros ?? '',
+      observaciones: t.observaciones || ''
+    });
+    setFormAbierto(true);
+  };
+
+  const cambiar = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+
+  const guardar = async (e) => {
+    e.preventDefault();
+    if (!form.matricula.trim() || !form.marca.trim() || !form.origen.trim()) {
+      showToast('Completá matrícula, marca y origen', 'error');
+      return;
+    }
+    setGuardando(true);
+    try {
+      if (editando) {
+        await auxilioService.editarTrabajo(editando.id, { ...form, tipo: editando.tipo });
+        showToast('Trabajo actualizado', 'success');
+      } else {
+        await auxilioService.crearTrabajo({ ...form, tipo });
+        showToast('Trabajo guardado', 'success');
+      }
+      setFormAbierto(false);
+      await cargarTrabajos();
+    } catch (error) {
+      showToast(error.message || 'No se pudo guardar el trabajo', 'error');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const borrarTrabajo = async () => {
+    try {
+      await auxilioService.borrarTrabajo(aBorrar.id);
+      showToast('Trabajo eliminado', 'success');
+      await cargarTrabajos();
+    } catch (error) {
+      showToast(error.message || 'No se pudo eliminar el trabajo', 'error');
+    }
+  };
+
+  const descargarExcel = async () => {
+    setExportando(true);
+    try {
+      const nombre = await descargarExcelAuxilio({ tipo, trabajos: visibles, config: config[tipo] || {}, mes });
+      showToast(`Excel descargado: ${nombre}`, 'success');
+    } catch (error) {
+      showToast('No se pudo generar el Excel', 'error');
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  const abrirConfig = () => {
+    const c = config[tipo] || {};
+    setFormConfig({ nombre: c.nombre || '', localidad: c.localidad || '', valorMovida: c.valorMovida ?? '', valorKmExtra: c.valorKmExtra ?? '' });
+    setConfigAbierto(true);
+  };
+
+  const guardarConfig = async (e) => {
+    e.preventDefault();
+    try {
+      const guardada = await auxilioService.guardarConfig(tipo, formConfig);
+      setConfig((c) => ({ ...c, [tipo]: guardada }));
+      setConfigAbierto(false);
+      showToast('Datos de la planilla guardados', 'success');
+    } catch (error) {
+      showToast(error.message || 'No se pudieron guardar los datos', 'error');
+    }
+  };
+
+  const crearChofer = async (e) => {
+    e.preventDefault();
+    try {
+      await auxilioService.crearChofer(formChofer);
+      showToast('Chofer creado', 'success');
+      setChoferNuevoAbierto(false);
+      setFormChofer({ nombre: '', email: '', password: '' });
+      await cargarChoferes();
+    } catch (error) {
+      showToast(error.message || 'No se pudo crear el chofer', 'error');
+    }
+  };
+
+  const cambiarPassword = async (e) => {
+    e.preventDefault();
+    try {
+      await auxilioService.cambiarPasswordChofer(passAbierto.usuarioId, passNueva);
+      showToast('Contraseña actualizada', 'success');
+      setPassAbierto(null);
+      setPassNueva('');
+    } catch (error) {
+      showToast(error.message || 'No se pudo cambiar la contraseña', 'error');
+    }
+  };
+
+  const borrarChofer = async () => {
+    try {
+      await auxilioService.borrarChofer(choferABorrar.usuarioId);
+      showToast('Chofer eliminado', 'success');
+      await cargarChoferes();
+    } catch (error) {
+      showToast(error.message || 'No se pudo eliminar el chofer', 'error');
+    }
+  };
+
+  const cfg = (tipo && config[tipo]) || {};
+  const pestanas = [
+    { id: 'seguro', texto: 'Seguros' },
+    { id: 'particular', texto: 'Particulares' },
+    ...(esAdmin ? [{ id: 'choferes', texto: 'Choferes' }] : [])
+  ];
+
+  return (
+    <div className="space-y-4 md:space-y-6">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3 md:gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+            <Truck className="w-7 h-7 md:w-8 md:h-8 text-primary-600 dark:text-primary-400" />
+            Servicio de auxilio
+          </h1>
+          <p className="text-sm md:text-base text-gray-600 dark:text-gray-400 mt-1">
+            {esAdmin ? 'Trabajos del camión de auxilio' : `Hola${nombreUsuario ? `, ${nombreUsuario}` : ''}. Cargá acá los trabajos del camión.`}
+          </p>
+        </div>
+        {tipo && (
+          <button onClick={abrirNuevo} className="btn btn-primary flex items-center justify-center gap-2 w-full md:w-auto py-3 md:py-2">
+            <Plus className="w-5 h-5" />
+            <span className="text-base md:text-base">Nuevo trabajo</span>
+          </button>
+        )}
+        {pestana === 'choferes' && (
+          <button onClick={() => setChoferNuevoAbierto(true)} className="btn btn-primary flex items-center justify-center gap-2 w-full md:w-auto py-3 md:py-2">
+            <UserPlus className="w-5 h-5" />
+            <span>Nuevo chofer</span>
+          </button>
+        )}
+      </div>
+
+      {/* Pestanas */}
+      <div className="card p-3 md:p-4">
+        <div className="flex flex-wrap gap-2">
+          {pestanas.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => setPestana(p.id)}
+              className={`btn ${pestana === p.id ? 'btn-primary' : 'btn-secondary'}`}
+            >
+              {p.texto}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tipo && (
+        <>
+          {/* Datos de la planilla y filtros */}
+          <div className="card p-4 md:p-6 space-y-4">
+            <div className="flex flex-col md:flex-row md:items-end gap-3 md:gap-4">
+              <div className="md:w-56">
+                <Etiqueta>Mes</Etiqueta>
+                <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} className="input" />
+              </div>
+              {esAdmin && choferesEnLista.length > 0 && (
+                <div className="md:w-64">
+                  <Etiqueta>Cargado por</Etiqueta>
+                  <select value={filtroChofer} onChange={(e) => setFiltroChofer(e.target.value)} className="input">
+                    <option value="todos">Todos</option>
+                    {choferesEnLista.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+                  </select>
+                </div>
+              )}
+              {esAdmin && (
+                <div className="flex flex-col sm:flex-row gap-2 md:ml-auto">
+                  <button onClick={abrirConfig} className="btn btn-secondary flex items-center justify-center gap-2">
+                    <Settings className="w-4 h-4" /> Datos de la planilla
+                  </button>
+                  <button
+                    onClick={descargarExcel}
+                    disabled={exportando || cargando || visibles.length === 0}
+                    className="btn btn-success flex items-center justify-center gap-2 disabled:opacity-50"
+                    title={visibles.length === 0 ? 'No hay trabajos en este mes' : 'Descargar la planilla en Excel'}
+                  >
+                    <Download className="w-4 h-4" /> {exportando ? 'Generando...' : 'Descargar Excel'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+              <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
+                <div className="text-gray-500 dark:text-gray-400">Planilla de</div>
+                <div className="font-semibold text-gray-900 dark:text-white truncate">{cfg.nombre || '-'}</div>
+              </div>
+              <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
+                <div className="text-gray-500 dark:text-gray-400">Localidad</div>
+                <div className="font-semibold text-gray-900 dark:text-white truncate">{cfg.localidad || '-'}</div>
+              </div>
+              <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
+                <div className="text-gray-500 dark:text-gray-400">Movida $</div>
+                <div className="font-semibold text-gray-900 dark:text-white">{importe(cfg.valorMovida)}</div>
+              </div>
+              <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
+                <div className="text-gray-500 dark:text-gray-400">Km extra $</div>
+                <div className="font-semibold text-gray-900 dark:text-white">{importe(cfg.valorKmExtra)}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Resumen */}
+          <div className="grid grid-cols-2 gap-3 md:gap-4">
+            <div className="card p-4">
+              <div className="text-sm text-gray-500 dark:text-gray-400">Trabajos en {nombrePeriodo(mes)}</div>
+              <div className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">{visibles.length}</div>
+            </div>
+            <div className="card p-4">
+              <div className="text-sm text-gray-500 dark:text-gray-400">Total del período</div>
+              <div className="text-2xl md:text-3xl font-bold text-primary-700 dark:text-primary-400">{importe(totalPeriodo)}</div>
+            </div>
+          </div>
+
+          {/* Lista */}
+          {errorCarga ? (
+            <div className="card p-6 text-center text-red-600 dark:text-red-400">{errorCarga}</div>
+          ) : cargando ? (
+            <div className="card p-10 flex justify-center">
+              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600"></div>
+            </div>
+          ) : visibles.length === 0 ? (
+            <div className="card p-10 text-center text-gray-500 dark:text-gray-400">
+              No hay trabajos de {TITULOS_AUXILIO[tipo].toLowerCase()} en {nombrePeriodo(mes)}.
+            </div>
+          ) : (
+            <>
+              {/* Computadora */}
+              <div className="card p-0 overflow-hidden hidden md:block">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-primary-700 text-white">
+                      <tr>
+                        {['Fecha', 'Vehículo', 'Recorrido', 'Movida', 'Km extras', 'Peajes', 'Otros', 'Total', 'Cargado por', ...(esAdmin ? [''] : [])].map((c, i) => (
+                          <th key={i} className="px-3 py-3 text-left font-semibold whitespace-nowrap">{c}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                      {visibles.map((t) => (
+                        <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40 text-gray-800 dark:text-gray-200">
+                          <td className="px-3 py-3 whitespace-nowrap align-top">{fechaCorta(t.fecha)}</td>
+                          <td className="px-3 py-3 align-top">
+                            <div className="font-semibold whitespace-nowrap">{t.matricula}</div>
+                            <div className="text-xs text-gray-500 dark:text-gray-400">{t.marca}</div>
+                          </td>
+                          <td className="px-3 py-3 align-top min-w-[10rem]">
+                            <div>{t.origen}{t.destino ? ` a ${t.destino}` : ''}</div>
+                            {t.observaciones && <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">{t.observaciones}</div>}
+                          </td>
+                          <td className="px-3 py-3 text-right whitespace-nowrap align-top">{importe(t.movida)}</td>
+                          <td className="px-3 py-3 text-right whitespace-nowrap align-top">{importe(t.kmExtras)}</td>
+                          <td className="px-3 py-3 text-center align-top">{t.peajes ? 'Sí' : 'No'}</td>
+                          <td className="px-3 py-3 text-right whitespace-nowrap align-top">{importe(t.otros)}</td>
+                          <td className="px-3 py-3 text-right font-bold whitespace-nowrap align-top">{importe(t.total)}</td>
+                          <td className="px-3 py-3 align-top">{t.cargadoPorNombre}</td>
+                          {esAdmin && (
+                            <td className="px-3 py-3 whitespace-nowrap text-right align-top">
+                              <button onClick={() => abrirEditar(t)} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" title="Editar">
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button onClick={() => setABorrar(t)} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400" title="Eliminar">
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Celular */}
+              <div className="md:hidden space-y-3">
+                {visibles.map((t) => (
+                  <div key={t.id} className="card p-4 space-y-2">
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <div className="font-bold text-gray-900 dark:text-white text-lg">{t.matricula}</div>
+                        <div className="text-sm text-gray-600 dark:text-gray-400">{t.marca}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-lg font-bold text-primary-700 dark:text-primary-400">{importe(t.total)}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{fechaCorta(t.fecha)}</div>
+                      </div>
+                    </div>
+                    <div className="text-sm text-gray-700 dark:text-gray-300 flex items-start gap-1.5">
+                      <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                      <span>{t.origen}{t.destino ? ` a ${t.destino}` : ''}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-gray-700 dark:text-gray-300">
+                      <div>Movida: <span className="font-medium">{importe(t.movida)}</span></div>
+                      <div>Km extras: <span className="font-medium">{importe(t.kmExtras)}</span></div>
+                      <div>Peajes: <span className="font-medium">{t.peajes ? 'Sí' : 'No'}</span></div>
+                      <div>Otros: <span className="font-medium">{importe(t.otros)}</span></div>
+                    </div>
+                    {t.observaciones && <div className="text-sm text-gray-600 dark:text-gray-400 break-words">{t.observaciones}</div>}
+                    <div className="text-xs text-gray-500 dark:text-gray-400">Cargado por {t.cargadoPorNombre}</div>
+                    {esAdmin && (
+                      <div className="flex gap-2 pt-1">
+                        <button onClick={() => abrirEditar(t)} className="btn btn-secondary flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
+                          <Pencil className="w-4 h-4" /> Editar
+                        </button>
+                        <button onClick={() => setABorrar(t)} className="btn btn-danger flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
+                          <Trash2 className="w-4 h-4" /> Eliminar
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {/* Choferes */}
+      {pestana === 'choferes' && esAdmin && (
+        <div className="card p-4 md:p-6">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-1">Choferes del camión</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+            Cada chofer entra con su correo y contraseña desde la pantalla de inicio, y solo ve esta sección. Todo lo que cargue queda con su nombre.
+          </p>
+          {choferes.length === 0 ? (
+            <div className="text-center text-gray-500 dark:text-gray-400 py-8">Todavía no hay choferes creados.</div>
+          ) : (
+            <div className="divide-y divide-gray-200 dark:divide-gray-700">
+              {choferes.map((c) => (
+                <div key={c.usuarioId} className="py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-gray-900 dark:text-white">{c.nombre}</div>
+                    <div className="text-sm text-gray-600 dark:text-gray-400 break-all">{c.email}</div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => { setPassAbierto(c); setPassNueva(''); }} className="btn btn-secondary flex items-center gap-1.5 text-sm py-2">
+                      <KeyRound className="w-4 h-4" /> Cambiar contraseña
+                    </button>
+                    <button onClick={() => setChoferABorrar(c)} className="btn btn-danger flex items-center gap-1.5 text-sm py-2">
+                      <Trash2 className="w-4 h-4" /> Eliminar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Formulario de trabajo */}
+      <Modal
+        isOpen={formAbierto}
+        onClose={() => setFormAbierto(false)}
+        title={editando ? 'Editar trabajo' : `Nuevo trabajo de ${tipo ? TITULOS_AUXILIO[tipo].toLowerCase() : ''}`}
+        size="max-w-2xl"
+      >
+        <form onSubmit={guardar} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Etiqueta>Fecha</Etiqueta>
+              <input type="date" value={form.fecha} onChange={cambiar('fecha')} className="input" required />
+            </div>
+            <div>
+              <Etiqueta>Matrícula</Etiqueta>
+              <input type="text" value={form.matricula} onChange={cambiar('matricula')} className="input uppercase" maxLength={12} autoCapitalize="characters" required />
+            </div>
+            <div>
+              <Etiqueta>Marca y modelo</Etiqueta>
+              <input type="text" value={form.marca} onChange={cambiar('marca')} className="input" maxLength={60} placeholder="Ej: VW Gol" required />
+            </div>
+            <div>
+              <Etiqueta>Origen</Etiqueta>
+              <input type="text" value={form.origen} onChange={cambiar('origen')} className="input" maxLength={120} required />
+            </div>
+            <div className="sm:col-span-2">
+              <Etiqueta>Destino</Etiqueta>
+              <input type="text" value={form.destino} onChange={cambiar('destino')} className="input" maxLength={120} />
+            </div>
+            <div>
+              <Etiqueta>Movida $</Etiqueta>
+              <input type="text" inputMode="decimal" value={form.movida} onChange={cambiar('movida')} className="input" placeholder="0" />
+            </div>
+            <div>
+              <Etiqueta>Km extras $</Etiqueta>
+              <input type="text" inputMode="decimal" value={form.kmExtras} onChange={cambiar('kmExtras')} className="input" placeholder="0" />
+            </div>
+            <div>
+              <Etiqueta>Otros $</Etiqueta>
+              <input type="text" inputMode="decimal" value={form.otros} onChange={cambiar('otros')} className="input" placeholder="0" />
+            </div>
+            <div className="flex items-end">
+              <label className="flex items-center gap-3 cursor-pointer py-2.5">
+                <input type="checkbox" checked={form.peajes} onChange={cambiar('peajes')} className="w-5 h-5 rounded border-gray-300 dark:border-gray-600 text-primary-600" />
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Hubo peajes</span>
+              </label>
+            </div>
+            <div className="sm:col-span-2">
+              <Etiqueta>Observaciones</Etiqueta>
+              <textarea value={form.observaciones} onChange={cambiar('observaciones')} className="input" rows="2" maxLength={500} />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg px-4 py-3">
+            <span className="font-medium text-gray-700 dark:text-gray-300">Total (movida + km extras + otros)</span>
+            <span className="text-xl font-bold text-primary-700 dark:text-primary-400">{importe(totalForm)}</span>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+            <button type="button" onClick={() => setFormAbierto(false)} className="btn btn-secondary py-3 sm:py-2">Cancelar</button>
+            <button type="submit" disabled={guardando} className="btn btn-primary py-3 sm:py-2 disabled:opacity-50">
+              {guardando ? 'Guardando...' : editando ? 'Guardar cambios' : 'Guardar trabajo'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Datos de la planilla */}
+      <Modal isOpen={configAbierto} onClose={() => setConfigAbierto(false)} title={`Datos de la planilla de ${tipo ? TITULOS_AUXILIO[tipo].toLowerCase() : ''}`} size="max-w-lg">
+        <form onSubmit={guardarConfig} className="space-y-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400">Aparecen en el encabezado de la planilla y del Excel.</p>
+          <div>
+            <Etiqueta>Nombre</Etiqueta>
+            <input type="text" value={formConfig.nombre} onChange={(e) => setFormConfig((f) => ({ ...f, nombre: e.target.value }))} className="input" maxLength={80} />
+          </div>
+          <div>
+            <Etiqueta>Localidad</Etiqueta>
+            <input type="text" value={formConfig.localidad} onChange={(e) => setFormConfig((f) => ({ ...f, localidad: e.target.value }))} className="input" maxLength={80} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Etiqueta>Movida $</Etiqueta>
+              <input type="text" inputMode="decimal" value={formConfig.valorMovida} onChange={(e) => setFormConfig((f) => ({ ...f, valorMovida: e.target.value }))} className="input" />
+            </div>
+            <div>
+              <Etiqueta>Km extra $</Etiqueta>
+              <input type="text" inputMode="decimal" value={formConfig.valorKmExtra} onChange={(e) => setFormConfig((f) => ({ ...f, valorKmExtra: e.target.value }))} className="input" />
+            </div>
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+            <button type="button" onClick={() => setConfigAbierto(false)} className="btn btn-secondary">Cancelar</button>
+            <button type="submit" className="btn btn-primary">Guardar</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Nuevo chofer */}
+      <Modal isOpen={choferNuevoAbierto} onClose={() => setChoferNuevoAbierto(false)} title="Nuevo chofer" size="max-w-lg">
+        <form onSubmit={crearChofer} className="space-y-4">
+          <div>
+            <Etiqueta>Nombre completo</Etiqueta>
+            <input type="text" value={formChofer.nombre} onChange={(e) => setFormChofer((f) => ({ ...f, nombre: e.target.value }))} className="input" maxLength={80} required />
+          </div>
+          <div>
+            <Etiqueta>Correo (con el que va a entrar)</Etiqueta>
+            <input type="email" value={formChofer.email} onChange={(e) => setFormChofer((f) => ({ ...f, email: e.target.value }))} className="input" required />
+          </div>
+          <div>
+            <Etiqueta>Contraseña (mínimo 8 caracteres)</Etiqueta>
+            <input type="text" value={formChofer.password} onChange={(e) => setFormChofer((f) => ({ ...f, password: e.target.value }))} className="input" minLength={8} maxLength={72} autoComplete="off" required />
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Anotala y pasásela al chofer: después no se puede volver a ver, solo cambiar.</p>
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+            <button type="button" onClick={() => setChoferNuevoAbierto(false)} className="btn btn-secondary">Cancelar</button>
+            <button type="submit" className="btn btn-primary">Crear chofer</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Cambiar contraseña */}
+      <Modal isOpen={!!passAbierto} onClose={() => setPassAbierto(null)} title={`Contraseña de ${passAbierto?.nombre || ''}`} size="max-w-md">
+        <form onSubmit={cambiarPassword} className="space-y-4">
+          <div>
+            <Etiqueta>Nueva contraseña (mínimo 8 caracteres)</Etiqueta>
+            <input type="text" value={passNueva} onChange={(e) => setPassNueva(e.target.value)} className="input" minLength={8} maxLength={72} autoComplete="off" required />
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+            <button type="button" onClick={() => setPassAbierto(null)} className="btn btn-secondary">Cancelar</button>
+            <button type="submit" className="btn btn-primary">Guardar contraseña</button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={!!aBorrar}
+        onClose={() => setABorrar(null)}
+        onConfirm={borrarTrabajo}
+        title="Eliminar trabajo"
+        message={aBorrar ? `Se va a eliminar el trabajo de ${aBorrar.matricula} del ${fechaCorta(aBorrar.fecha)}. Esta acción no se puede deshacer.` : ''}
+        confirmText="Eliminar"
+      />
+      <ConfirmDialog
+        isOpen={!!choferABorrar}
+        onClose={() => setChoferABorrar(null)}
+        onConfirm={borrarChofer}
+        title="Eliminar chofer"
+        message={choferABorrar ? `${choferABorrar.nombre} ya no va a poder entrar. Los trabajos que cargó se conservan con su nombre.` : ''}
+        confirmText="Eliminar"
+      />
+    </div>
+  );
+};
+
+export default Auxilio;

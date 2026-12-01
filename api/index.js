@@ -68,6 +68,10 @@ const authenticateToken = (req, res, next) => {
     if (err) {
       return res.status(403).json({ error: 'Token inválido o expirado' });
     }
+    // Los choferes del camión solo usan la sección de auxilio (y verificar su sesión)
+    if (user.rol === 'chofer' && req.originalUrl.split('?')[0] !== '/api/auth/verify') {
+      return res.status(403).json({ error: 'Acceso denegado' });
+    }
     req.user = user;
     next();
   });
@@ -2864,6 +2868,9 @@ app.use((err, req, res, next) => {
     code: err.code || 'INTERNAL_ERROR'
   });
 });
+
+// Servicio de auxilio (camión): trabajos, planillas y choferes
+app.use('/api/auxilio', require('./lib/auxilio').crearRouterAuxilio(prisma));
 
 app.use((req, res) => {
   res.status(404).json({
