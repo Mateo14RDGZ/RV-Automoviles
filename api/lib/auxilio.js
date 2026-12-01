@@ -5,8 +5,10 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { body: validarCampo, validationResult } = require('express-validator');
 const {
-  MESES_ACTIVOS, CATEGORIAS_GASTO, mesActual, primerMesActivo, inicioActivo, estaArchivado, nombreVisible, resumirPeriodo
+  MESES_ACTIVOS, CATEGORIAS_GASTO, mesActual, primerMesActivo, inicioActivo, estaArchivado, nombreVisible, resumirPeriodo,
+  resumirPendientes, detectarRevision, totalDeTrabajo
 } = require('./auxilioPeriodos');
+const { crearPush } = require('./push');
 
 const TIPOS = ['seguro', 'particular'];
 const MAX_TRABAJOS = 5000;
@@ -76,6 +78,7 @@ const prepararTrabajo = (body, { exigirTipo }) => {
   datos.kmExtras = kmExtras;
   datos.otros = otros;
   datos.peajes = aBooleano(body.peajes);
+  if (body.cobrado !== undefined) datos.cobrado = aBooleano(body.cobrado);
 
   const observaciones = aTexto(body.observaciones, 500);
   if (observaciones === undefined) return { error: 'Las observaciones son demasiado largas (máximo 500 caracteres)' };
@@ -90,8 +93,13 @@ const MENSAJE_ARCHIVADO = 'Ese mes ya está archivado (pasaron más de 3 meses):
 
 const mostrarTrabajo = (trabajo) => {
   const fecha = trabajo.fecha.toISOString().slice(0, 10);
-  return { ...trabajo, fecha, cargadoPorNombre: nombreVisible(trabajo.cargadoPorNombre), archivado: estaArchivado(fecha) };
+  const archivado = estaArchivado(fecha);
+  // El chofer puede corregir o borrar sus viajes mientras el mes siga activo y el administrador no los haya revisado
+  return { ...trabajo, fecha, cargadoPorNombre: nombreVisible(trabajo.cargadoPorNombre), archivado, puedeEditarChofer: !archivado && !trabajo.revisado };
 };
+
+const MENSAJE_AJENO = 'Solo podés modificar los viajes que cargaste vos';
+const MENSAJE_REVISADO = 'El administrador ya revisó este viaje. Si hay algo para corregir, avisale';
 
 // Valida y normaliza los datos de un gasto. Devuelve { error } o { datos }.
 const prepararGasto = (body) => {
@@ -122,8 +130,13 @@ const mostrarGasto = (gasto) => {
   return { ...gasto, fecha, cargadoPorNombre: nombreVisible(gasto.cargadoPorNombre), archivado: estaArchivado(fecha) };
 };
 
-const crearRouterAuxilio = (prisma) => {
+// opciones.push permite probar el envio de avisos sin mandar notificaciones de verdad
+const crearRouterAuxilio = (prisma, opciones = {}) => {
   const router = express.Router();
+  const push = opciones.push || crearPush(prisma);
+  const dinero = (v) => `$ ${new Intl.NumberFormat('es-UY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0)}`;
+  // Avisa al administrador sin hacer esperar de mas a quien cargo
+  const avisar = (aviso) => Promise.race([push.avisarAdmins(aviso), new Promise((r) => setTimeout(r, 2500))]);
 
   // Solo el administrador y los choferes entran a esta parte
   const autenticar = (req, res, next) => {
@@ -215,8 +228,12 @@ const crearRouterAuxilio = (prisma) => {
   // ---------- Trabajos ----------
   router.get('/trabajos', async (req, res) => {
     try {
-      const { tipo, desde, hasta, choferId } = req.query;
+      const { tipo, desde, hasta, choferId, cobrado } = req.query;
       const where = {};
+      if (cobrado !== undefined) {
+        if (cobrado !== 'true' && cobrado !== 'false') return res.status(400).json({ error: 'Filtro de cobro inválido' });
+        where.cobrado = cobrado === 'true';
+      }
       if (tipo !== undefined) {
         if (!TIPOS.includes(tipo)) return res.status(400).json({ error: 'Tipo inválido' });
         where.tipo = tipo;
@@ -264,37 +281,91 @@ const crearRouterAuxilio = (prisma) => {
       if (req.user.rol === 'chofer' && datos.total <= 0) {
         return res.status(400).json({ error: 'Ingresá cuánto cobraste (movida, km extras u otros)' });
       }
+      // Los particulares se cobran en el momento; los de seguro quedan pendientes hasta que el administrador los marque.
+      // Un chofer no decide el estado de cobro.
+      if (req.user.rol === 'chofer' || datos.cobrado === undefined) datos.cobrado = datos.tipo === 'particular';
+      const nombre = await nombreDe(req.user);
       const trabajo = await prisma.trabajoAuxilio.create({
-        data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: await nombreDe(req.user) }
+        data: { ...datos, fechaCobro: datos.cobrado ? new Date() : null, cargadoPorId: req.user.id, cargadoPorNombre: nombre }
       });
+      if (req.user.rol === 'chofer') {
+        await avisar({ titulo: `Nuevo viaje de ${nombre}`, cuerpo: `${trabajo.matricula} - ${dinero(totalDeTrabajo(trabajo))}` });
+      }
       res.status(201).json(mostrarTrabajo(trabajo));
     } catch (error) {
       fallo(res, error, 'Error al guardar el trabajo');
     }
   });
 
-  router.put('/trabajos/:id', soloAdmin, async (req, res) => {
+  // Marca varios viajes como cobrados (o pendientes) de una vez
+  router.put('/trabajos/cobro', soloAdmin, async (req, res) => {
+    try {
+      const { ids, cobrado } = req.body || {};
+      if (!Array.isArray(ids) || ids.length === 0 || ids.length > 1000 || !ids.every((n) => Number.isInteger(n))) {
+        return res.status(400).json({ error: 'Elegí los viajes que querés marcar' });
+      }
+      if (typeof cobrado !== 'boolean') return res.status(400).json({ error: 'Indicá si están cobrados o pendientes' });
+      const resultado = await prisma.trabajoAuxilio.updateMany({
+        where: { id: { in: ids } },
+        data: { cobrado, fechaCobro: cobrado ? new Date() : null }
+      });
+      res.json({ actualizados: resultado.count });
+    } catch (error) {
+      fallo(res, error, 'Error al actualizar el cobro');
+    }
+  });
+
+  router.put('/trabajos/:id', async (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.trabajoAuxilio.findUnique({ where: { id } });
       if (!actual) return res.status(404).json({ error: 'Trabajo no encontrado' });
+      const esChofer = req.user.rol === 'chofer';
+      if (esChofer) {
+        if (actual.cargadoPorId !== req.user.id) return res.status(403).json({ error: MENSAJE_AJENO });
+        if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
+        if (actual.revisado) return res.status(409).json({ error: MENSAJE_REVISADO });
+      }
       const { error, datos } = prepararTrabajo(req.body || {}, { exigirTipo: false });
       if (error) return res.status(400).json({ error });
-      const trabajo = await prisma.trabajoAuxilio.update({ where: { id }, data: datos });
+      if (esChofer) {
+        // El chofer corrige los datos del viaje, pero no su tipo ni su estado de cobro
+        delete datos.tipo;
+        delete datos.cobrado;
+        if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
+        if (datos.total <= 0) return res.status(400).json({ error: 'Ingresá cuánto cobraste (movida, km extras u otros)' });
+      } else if (datos.cobrado !== undefined) {
+        // Si el administrador lo edita, se actualiza la fecha de cobro si cambió el estado
+        datos.fechaCobro = datos.cobrado ? (actual.cobrado && actual.fechaCobro ? actual.fechaCobro : new Date()) : null;
+      }
+      // Si lo edita el administrador, ya lo miró
+      const trabajo = await prisma.trabajoAuxilio.update({ where: { id }, data: esChofer ? datos : { ...datos, revisado: true } });
+      if (esChofer) {
+        await avisar({ titulo: `${await nombreDe(req.user)} modificó un viaje`, cuerpo: `${trabajo.matricula} - ${dinero(totalDeTrabajo(trabajo))}` });
+      }
       res.json(mostrarTrabajo(trabajo));
     } catch (error) {
       fallo(res, error, 'Error al actualizar el trabajo');
     }
   });
 
-  router.delete('/trabajos/:id', soloAdmin, async (req, res) => {
+  router.delete('/trabajos/:id', async (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.trabajoAuxilio.findUnique({ where: { id } });
       if (!actual) return res.status(404).json({ error: 'Trabajo no encontrado' });
+      const esChofer = req.user.rol === 'chofer';
+      if (esChofer) {
+        if (actual.cargadoPorId !== req.user.id) return res.status(403).json({ error: MENSAJE_AJENO });
+        if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
+        if (actual.revisado) return res.status(409).json({ error: MENSAJE_REVISADO });
+      }
       await prisma.trabajoAuxilio.deleteMany({ where: { id } });
+      if (esChofer) {
+        await avisar({ titulo: `${await nombreDe(req.user)} eliminó un viaje`, cuerpo: `${actual.matricula} - ${dinero(totalDeTrabajo(actual))}` });
+      }
       res.json({ mensaje: 'Trabajo eliminado' });
     } catch (error) {
       fallo(res, error, 'Error al eliminar el trabajo');
@@ -342,9 +413,14 @@ const crearRouterAuxilio = (prisma) => {
       const { error, datos } = prepararGasto(req.body || {});
       if (error) return res.status(400).json({ error });
       if (req.user.rol === 'chofer' && estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
+      const nombre = await nombreDe(req.user);
       const gasto = await prisma.gastoAuxilio.create({
-        data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: await nombreDe(req.user) }
+        data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: nombre }
       });
+      if (req.user.rol === 'chofer') {
+        const categoria = { gasoil: 'Gasoil', mantenimiento: 'Mantenimiento', neumaticos: 'Neumáticos', peajes: 'Peajes', otros: 'Otros' }[gasto.categoria] || gasto.categoria;
+        await avisar({ titulo: `Nuevo gasto de ${nombre}`, cuerpo: `${categoria} - ${dinero(gasto.monto)}` });
+      }
       res.status(201).json(mostrarGasto(gasto));
     } catch (error) {
       fallo(res, error, 'Error al guardar el gasto');
@@ -359,7 +435,7 @@ const crearRouterAuxilio = (prisma) => {
       if (!actual) return res.status(404).json({ error: 'Gasto no encontrado' });
       const { error, datos } = prepararGasto(req.body || {});
       if (error) return res.status(400).json({ error });
-      res.json(mostrarGasto(await prisma.gastoAuxilio.update({ where: { id }, data: datos })));
+      res.json(mostrarGasto(await prisma.gastoAuxilio.update({ where: { id }, data: { ...datos, revisado: true } })));
     } catch (error) {
       fallo(res, error, 'Error al actualizar el gasto');
     }
@@ -390,13 +466,117 @@ const crearRouterAuxilio = (prisma) => {
       const [trabajos, gastos] = await Promise.all([
         prisma.trabajoAuxilio.findMany({
           where: { fecha: rango },
-          select: { fecha: true, tipo: true, movida: true, kmExtras: true, otros: true, peajes: true, cargadoPorNombre: true }
+          select: { fecha: true, tipo: true, movida: true, kmExtras: true, otros: true, peajes: true, cobrado: true, cargadoPorNombre: true }
         }),
         prisma.gastoAuxilio.findMany({ where: { fecha: rango }, select: { fecha: true, categoria: true, monto: true, litros: true } })
       ]);
       res.json(resumirPeriodo({ trabajos, gastos, desde: req.query.desde, hasta: req.query.hasta }));
     } catch (error) {
       fallo(res, error, 'Error al armar el reporte');
+    }
+  });
+
+  // ---------- Control para el administrador ----------
+  // Lo que falta cobrar, de todos los meses
+  router.get('/pendientes', soloAdmin, async (req, res) => {
+    try {
+      const trabajos = await prisma.trabajoAuxilio.findMany({
+        where: { cobrado: false },
+        select: { fecha: true, tipo: true, movida: true, kmExtras: true, otros: true, cobrado: true }
+      });
+      res.json(resumirPendientes(trabajos));
+    } catch (error) {
+      fallo(res, error, 'Error al obtener lo pendiente de cobro');
+    }
+  });
+
+  // Cosas que probablemente tienen un error o merecen una mirada
+  router.get('/revisar', soloAdmin, async (req, res) => {
+    try {
+      const hoy = new Date();
+      const desde = new Date(hoy.getTime() - 120 * 86400000);
+      const [trabajos, gastos] = await Promise.all([
+        prisma.trabajoAuxilio.findMany({
+          where: { OR: [{ fecha: { gte: desde } }, { cobrado: false, tipo: 'seguro' }] },
+          select: { id: true, fecha: true, tipo: true, matricula: true, movida: true, kmExtras: true, otros: true, cobrado: true, revisado: true }
+        }),
+        prisma.gastoAuxilio.findMany({
+          where: { fecha: { gte: desde } },
+          select: { id: true, fecha: true, categoria: true, monto: true, descripcion: true, revisado: true }
+        })
+      ]);
+      const items = detectarRevision({ trabajos, gastos, hoy });
+      res.json({ total: items.length, items: items.slice(0, 100) });
+    } catch (error) {
+      fallo(res, error, 'Error al armar la lista para revisar');
+    }
+  });
+
+  // El administrador mira un viaje o gasto y dice "esta bien": no vuelve a aparecer en la lista
+  router.put('/revisar/:item/:id/ok', soloAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
+      const modelo = req.params.item === 'viaje' ? prisma.trabajoAuxilio : req.params.item === 'gasto' ? prisma.gastoAuxilio : null;
+      if (!modelo) return res.status(400).json({ error: 'Tipo inválido' });
+      const resultado = await modelo.updateMany({ where: { id }, data: { revisado: true } });
+      if (resultado.count === 0) return res.status(404).json({ error: 'No encontrado' });
+      res.json({ mensaje: 'Listo' });
+    } catch (error) {
+      fallo(res, error, 'Error al marcar como revisado');
+    }
+  });
+
+  // Lo que cargaron los choferes desde la ultima vez que el administrador miro
+  router.get('/novedades', soloAdmin, async (req, res) => {
+    try {
+      const ahora = new Date();
+      const desde = req.query.desde ? new Date(req.query.desde) : new Date(ahora.getTime() - 86400000);
+      if (Number.isNaN(desde.getTime())) return res.status(400).json({ error: 'Fecha inválida' });
+      const where = { createdAt: { gt: desde }, cargadoPorId: { not: null, notIn: [req.user.id] } };
+      const [viajes, gastos] = await Promise.all([
+        prisma.trabajoAuxilio.findMany({ where, select: { cargadoPorNombre: true } }),
+        prisma.gastoAuxilio.findMany({ where, select: { cargadoPorNombre: true } })
+      ]);
+      const personas = new Map();
+      const sumar = (nombre, campo) => {
+        const clave = nombreVisible(nombre);
+        const p = personas.get(clave) || { nombre: clave, viajes: 0, gastos: 0 };
+        p[campo] += 1;
+        personas.set(clave, p);
+      };
+      viajes.forEach((v) => sumar(v.cargadoPorNombre, 'viajes'));
+      gastos.forEach((g) => sumar(g.cargadoPorNombre, 'gastos'));
+      res.json({ viajes: viajes.length, gastos: gastos.length, personas: [...personas.values()], desde: desde.toISOString(), ahora: ahora.toISOString() });
+    } catch (error) {
+      fallo(res, error, 'Error al obtener las novedades');
+    }
+  });
+
+  // ---------- Avisos al celular ----------
+  router.get('/push/clave', soloAdmin, (req, res) => {
+    res.json({ disponible: push.disponible, clave: push.clavePublica });
+  });
+
+  router.post('/push/suscribir', soloAdmin, async (req, res) => {
+    try {
+      if (!push.disponible) return res.status(503).json({ error: 'Los avisos todavía no están configurados en el servidor' });
+      await push.suscribir(req.user.id, req.body || {});
+      res.status(201).json({ mensaje: 'Avisos activados' });
+    } catch (error) {
+      if (error && error.message === 'Suscripción inválida') return res.status(400).json({ error: error.message });
+      fallo(res, error, 'Error al activar los avisos');
+    }
+  });
+
+  router.post('/push/desuscribir', soloAdmin, async (req, res) => {
+    try {
+      const endpoint = (req.body || {}).endpoint;
+      if (typeof endpoint !== 'string') return res.status(400).json({ error: 'Falta el celular' });
+      await push.desuscribir(req.user.id, endpoint);
+      res.json({ mensaje: 'Avisos desactivados' });
+    } catch (error) {
+      fallo(res, error, 'Error al desactivar los avisos');
     }
   });
 

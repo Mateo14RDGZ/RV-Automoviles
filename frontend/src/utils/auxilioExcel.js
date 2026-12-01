@@ -24,7 +24,8 @@ const COLUMNAS = [
   { titulo: 'TOTAL', ancho: 14 },
   { titulo: 'OBSERVACIONES', ancho: 34 },
   { titulo: 'FECHA', ancho: 13 },
-  { titulo: 'CARGADO POR', ancho: 22 }
+  { titulo: 'CARGADO POR', ancho: 22 },
+  { titulo: 'COBRO', ancho: 12 }
 ];
 
 const numero = (valor) => (valor === null || valor === undefined || valor === '' ? null : Number(valor));
@@ -117,13 +118,13 @@ const llenarHojaTrabajos = (libro, { tipo, trabajos, config = {}, periodo = '' }
     const valores = [
       t.matricula, t.marca, t.origen, t.destino || '', movida, kmExtras, t.peajes ? 'Sí' : 'No', otros,
       { formula: `SUM(E${fila},F${fila},H${fila})`, result: total },
-      t.observaciones || '', fechaCorta(t.fecha), t.cargadoPorNombre || ''
+      t.observaciones || '', fechaCorta(t.fecha), t.cargadoPorNombre || '', t.cobrado ? 'Cobrado' : 'Pendiente'
     ];
     valores.forEach((valor, j) => {
       const celda = hoja.getCell(fila, j + 1);
       celda.value = valor;
       celda.border = BORDES;
-      celda.alignment = { vertical: 'middle', wrapText: j === 9, horizontal: [4, 5, 7, 8].includes(j) ? 'right' : j === 6 || j === 10 ? 'center' : 'left' };
+      celda.alignment = { vertical: 'middle', wrapText: j === 9, horizontal: [4, 5, 7, 8].includes(j) ? 'right' : j === 6 || j === 10 || j === 12 ? 'center' : 'left' };
       if ([4, 5, 7, 8].includes(j)) celda.numFmt = FORMATO_IMPORTE;
       if (i % 2 === 1) celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GRIS } };
     });
@@ -281,6 +282,10 @@ const llenarHojaResumen = (libro, { resumen, periodo = '' }) => {
   const filaGanado = fila(['Ganado en viajes', redondear(resumen.ingresos.total)], ['t', 'i']);
   const filaGastado = fila(['Gastado', redondear(resumen.gastos.total)], ['t', 'i']);
   fila(['Resultado (ganancia o pérdida)', { formula: `B${filaGanado}-B${filaGastado}`, result: redondear(resumen.balance) }], ['t', 'i'], true);
+  if (resumen.cobro) {
+    fila(['Ya cobrado', redondear(resumen.cobro.cobrado.total)], ['t', 'i']);
+    fila(['Pendiente de cobro', redondear(resumen.cobro.pendiente.total)], ['t', 'i']);
+  }
   f += 1;
 
   seccion('LO GANADO, POR TIPO DE VIAJE');
@@ -345,13 +350,30 @@ export const armarLibroCompleto = (ExcelJS, { trabajos, gastos, resumen, config 
   return libro;
 };
 
-// Genera el Excel completo y lo descarga. `sufijo` identifica el periodo en el nombre del archivo.
-export const descargarExcelCompleto = async ({ trabajos, gastos, resumen, config, periodo, sufijo }) => {
-  const ExcelJS = (await import('exceljs')).default;
-  const libro = armarLibroCompleto(ExcelJS, { trabajos, gastos, resumen, config, periodo });
-  const buffer = await libro.xlsx.writeBuffer();
-  const nombre = `RV_Auxilio_Completo_${sufijo}.xlsx`;
-  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+// ¿Este celular o navegador puede mandar un archivo con el menu de compartir (WhatsApp, mail, etc.)?
+export const puedeCompartirArchivos = () => {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function' || typeof navigator.share !== 'function') return false;
+    return navigator.canShare({ files: [new File([new Uint8Array(1)], 'prueba.xlsx', { type: TIPO_XLSX })] });
+  } catch {
+    return false;
+  }
+};
+
+// Entrega el archivo: lo descarga o abre el menu de compartir. Devuelve el nombre, o null si se canceló el envío.
+const entregarArchivo = async (buffer, nombre, accion) => {
+  if (accion === 'compartir') {
+    try {
+      await navigator.share({ files: [new File([buffer], nombre, { type: TIPO_XLSX })], title: nombre });
+      return nombre;
+    } catch (error) {
+      if (error && error.name === 'AbortError') return null;
+      throw error;
+    }
+  }
+  const blob = new Blob([buffer], { type: TIPO_XLSX });
   const url = URL.createObjectURL(blob);
   const enlace = document.createElement('a');
   enlace.href = url;
@@ -363,20 +385,16 @@ export const descargarExcelCompleto = async ({ trabajos, gastos, resumen, config
   return nombre;
 };
 
-// Genera el Excel y lo descarga. Devuelve el nombre del archivo.
-export const descargarExcelAuxilio = async ({ tipo, trabajos, config, mes }) => {
+// Genera el Excel completo y lo descarga (o lo comparte). `sufijo` identifica el periodo en el nombre del archivo.
+export const descargarExcelCompleto = async ({ trabajos, gastos, resumen, config, periodo, sufijo, accion = 'descargar' }) => {
+  const ExcelJS = (await import('exceljs')).default;
+  const libro = armarLibroCompleto(ExcelJS, { trabajos, gastos, resumen, config, periodo });
+  return entregarArchivo(await libro.xlsx.writeBuffer(), `RV_Auxilio_Completo_${sufijo}.xlsx`, accion);
+};
+
+// Genera el Excel de un tipo (seguros o particulares) y lo descarga o lo comparte. Devuelve el nombre del archivo.
+export const descargarExcelAuxilio = async ({ tipo, trabajos, config, mes, accion = 'descargar' }) => {
   const ExcelJS = (await import('exceljs')).default;
   const libro = armarLibroAuxilio(ExcelJS, { tipo, trabajos, config, periodo: nombrePeriodo(mes) });
-  const buffer = await libro.xlsx.writeBuffer();
-  const nombre = `RV_Auxilio_${TITULOS_AUXILIO[tipo]}_${mes}.xlsx`;
-  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const url = URL.createObjectURL(blob);
-  const enlace = document.createElement('a');
-  enlace.href = url;
-  enlace.download = nombre;
-  document.body.appendChild(enlace);
-  enlace.click();
-  document.body.removeChild(enlace);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return nombre;
+  return entregarArchivo(await libro.xlsx.writeBuffer(), `RV_Auxilio_${TITULOS_AUXILIO[tipo]}_${mes}.xlsx`, accion);
 };

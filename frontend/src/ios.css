@@ -1,0 +1,212 @@
+/* Sistema visual del servicio de auxilio: estilo de iOS.
+   Un solo color de acento, colores semanticos que cambian solos en modo oscuro, tipografia del sistema,
+   listas agrupadas con lineas finas y materiales translucidos solo donde el sistema los usa (barras). */
+
+.ios {
+  --bg: #f9fafb;
+  --card: #ffffff;
+  --label: #111827;
+  --label-2: #6b7280;
+  --label-3: #9ca3af;
+  --sep: #e5e7eb;
+  --fill: rgba(107, 114, 128, 0.12);
+  --fill-2: rgba(107, 114, 128, 0.2);
+  --tint: #0284c7;
+  --tint-press: #0369a1;
+  --tint-fill: rgba(2, 132, 199, 0.12);
+  --green: #248a3d;
+  --green-fill: rgba(52, 199, 89, 0.16);
+  --orange: #b25000;
+  --orange-fill: rgba(255, 149, 0, 0.16);
+  --red: #d70015;
+  --red-fill: rgba(255, 59, 48, 0.12);
+  --bar: rgba(255, 255, 255, 0.85);
+  --seg-on: #ffffff;
+  --seg-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+  color: var(--label);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  caret-color: var(--tint);
+}
+
+.dark .ios {
+  --bg: #111827;
+  --card: #1f2937;
+  --label: #ffffff;
+  --label-2: #9ca3af;
+  --label-3: #6b7280;
+  --sep: #374151;
+  --fill: rgba(156, 163, 175, 0.16);
+  --fill-2: rgba(156, 163, 175, 0.26);
+  --tint: #38bdf8;
+  --tint-press: #7dd3fc;
+  --tint-fill: rgba(56, 189, 248, 0.18);
+  --green: #30d158;
+  --green-fill: rgba(48, 209, 88, 0.2);
+  --orange: #ff9f0a;
+  --orange-fill: rgba(255, 159, 10, 0.2);
+  --red: #ff453a;
+  --red-fill: rgba(255, 69, 58, 0.2);
+  --bar: rgba(17, 24, 39, 0.85);
+  --seg-on: #4b5563;
+  --seg-shadow: 0 3px 8px rgba(0, 0, 0, 0.4), 0 3px 1px rgba(0, 0, 0, 0.1);
+}
+
+.ios ::selection { background: var(--tint-fill); }
+.ios :focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; border-radius: 8px; }
+.ios button, .ios [role='button'], .ios select { touch-action: manipulation; }
+.ios ::-webkit-scrollbar { width: 8px; height: 8px; }
+.ios ::-webkit-scrollbar-thumb { background: var(--fill-2); border-radius: 8px; }
+
+/* ---------- Tipografia (estilos de texto del sistema) ---------- */
+.ios-large-title { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.026em; }
+.ios-title-2 { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.ios-headline { font-size: 17px; line-height: 22px; font-weight: 600; }
+.ios-body { font-size: 17px; line-height: 22px; }
+.ios-sub { font-size: 15px; line-height: 20px; color: var(--label-2); letter-spacing: -0.016em; }
+.ios-foot { font-size: 13px; line-height: 18px; color: var(--label-2); letter-spacing: -0.008em; }
+.ios-num { font-variant-numeric: tabular-nums; }
+.ios-secondary { color: var(--label-2); }
+.ios-tint { color: var(--tint); }
+
+/* ---------- Barra superior (material translucido) ---------- */
+.ios-nav {
+  position: sticky; top: 0; z-index: 20;
+  padding-top: env(safe-area-inset-top);
+  background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--sep);
+}
+.ios-nav-inner { height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* ---------- Listas agrupadas ---------- */
+.ios-group { background: var(--card); border-radius: 12px; overflow: hidden; }
+.ios-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 11px 16px; width: 100%; text-align: left; background: transparent; }
+.ios-row + .ios-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 0.5px; background: var(--sep); }
+.ios-row-press { cursor: pointer; transition: background-color 120ms ease-out; }
+.ios-row-press:active { background: var(--fill); }
+.ios-row-label { color: var(--label-2); }
+.ios-footnote { padding: 8px 16px 0; font-size: 13px; line-height: 18px; color: var(--label-2); }
+
+/* campos de formulario: etiqueta chica arriba, valor grande abajo */
+.ios-field { display: block; width: 100%; padding: 9px 16px 10px; position: relative; }
+.ios-field + .ios-field::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 0.5px; background: var(--sep); }
+.ios-field > span.ios-field-label { display: block; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.ios-field input, .ios-field textarea, .ios-field select {
+  display: block; width: 100%; min-height: 32px; padding: 0; margin: 0; border: 0; background: transparent; box-shadow: none;
+  font: inherit; font-size: 20px; line-height: 26px; color: var(--label); letter-spacing: -0.02em; outline: none; border-radius: 0; -webkit-appearance: none; appearance: none;
+}
+.ios-field input::placeholder { color: var(--label-3); }
+.ios-field:focus-within { background: color-mix(in srgb, var(--tint) 5%, var(--card)); }
+
+/* ---------- Botones ---------- */
+.ios-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 50px; padding: 0 20px; border-radius: 14px; font-size: 17px; font-weight: 600; letter-spacing: -0.022em; line-height: 1;
+  color: #fff; background: var(--tint); transition: opacity 120ms ease-out, background-color 120ms ease-out; cursor: pointer; white-space: nowrap;
+}
+.ios-btn:active { background: var(--tint-press); opacity: 0.9; }
+.ios-btn:disabled { opacity: 0.4; cursor: default; }
+.ios-btn-tinted { color: var(--tint); background: var(--tint-fill); }
+.ios-btn-tinted:active { background: var(--fill-2); }
+.ios-btn-gray { color: var(--label); background: var(--fill); }
+.ios-btn-gray:active { background: var(--fill-2); }
+.ios-btn-danger { color: var(--red); background: var(--red-fill); }
+.ios-btn-green { color: #fff; background: #34c759; }
+.dark .ios .ios-btn-green { background: #30d158; color: #052e16; }
+.ios-btn-plain { min-height: 44px; padding: 0 8px; color: var(--tint); background: transparent; font-weight: 400; }
+.ios-btn-plain:active { opacity: 0.5; background: transparent; }
+.ios-btn-sm { min-height: 36px; padding: 0 14px; font-size: 15px; border-radius: 10px; font-weight: 600; }
+.ios-btn-block { width: 100%; }
+
+/* ---------- Control segmentado ---------- */
+.ios-seg { display: flex; padding: 2px; border-radius: 9px; background: var(--fill); gap: 0; }
+.ios-seg > button {
+  flex: 1 1 0; min-height: 44px; padding: 0 12px; border-radius: 7px; font-size: 15px; font-weight: 500; color: var(--label); background: transparent;
+  transition: background-color 200ms ease-out, box-shadow 200ms ease-out; white-space: nowrap;
+}
+.ios-seg > button[aria-pressed='true'] { background: var(--seg-on); box-shadow: var(--seg-shadow); font-weight: 600; }
+.ios-seg-scroll { overflow-x: auto; scrollbar-width: none; }
+.ios-seg-scroll::-webkit-scrollbar { display: none; }
+.ios-seg-scroll > button { flex: 1 0 auto; }
+
+/* ---------- Etiquetas de estado ---------- */
+.ios-badge { display: inline-block; font-size: 12px; line-height: 16px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; letter-spacing: -0.005em; }
+.ios-badge-green { color: var(--green); background: var(--green-fill); }
+.ios-badge-orange { color: var(--orange); background: var(--orange-fill); }
+.ios-badge-gray { color: var(--label-2); background: var(--fill); }
+.ios-badge-blue { color: var(--tint); background: var(--tint-fill); }
+
+/* ---------- Hojas y alertas ---------- */
+.ios-sheet { background: var(--bg); color: var(--label); }
+.ios-grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--label-3); margin: 6px auto 0; }
+.ios-sheet-head { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 8px 0 20px; }
+.ios-close { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+.ios-close > span { width: 30px; height: 30px; border-radius: 50%; background: var(--fill); color: var(--label-2); display: flex; align-items: center; justify-content: center; }
+.ios-alert { width: min(270px, calc(100vw - 48px)); border-radius: 14px; background: var(--bar); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); overflow: hidden; text-align: center; color: var(--label); }
+.ios-alert-actions { display: flex; border-top: 0.5px solid var(--sep); }
+.ios-alert-actions > button { flex: 1; min-height: 44px; font-size: 17px; color: var(--tint); }
+.ios-alert-actions > button + button { border-left: 0.5px solid var(--sep); font-weight: 600; }
+.ios-alert-actions > button.ios-destructive { color: var(--red); }
+
+/* ---------- Barra de accion inferior (celular) ---------- */
+.ios-bottom-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid var(--sep);
+}
+@media (min-width: 640px) {
+  .ios-bottom-bar--inline { position: static; padding: 0; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-top: 0; }
+}
+
+/* El administrador usa los mismos componentes viejos (card, btn, input): se visten con el mismo estilo */
+.ios .card { background: var(--card); border: 0; border-radius: 12px; box-shadow: none; padding: 16px; transform: none; }
+.ios .card:hover { transform: none; box-shadow: none; }
+.ios .btn { transform: none; border-radius: 12px; font-weight: 600; letter-spacing: -0.02em; box-shadow: none; transition: opacity 120ms ease-out, background-color 120ms ease-out; }
+.ios .btn:hover, .ios .btn:active { transform: none; box-shadow: none; }
+.ios .btn::before { display: none; }
+.ios .btn-primary { background: var(--tint); color: #fff; }
+.ios .btn-primary:hover { background: var(--tint); opacity: 0.92; }
+.ios .btn-secondary { background: var(--tint-fill); color: var(--tint); }
+.ios .btn-secondary:hover { background: var(--fill-2); }
+.ios .btn-success { background: #34c759; color: #fff; }
+.ios .btn-danger { background: var(--red-fill); color: var(--red); }
+.ios .btn:focus { box-shadow: none; }
+.ios .input { background: var(--fill); border: 0; border-radius: 10px; color: var(--label); box-shadow: none; }
+.ios .input:focus { box-shadow: 0 0 0 2px var(--tint); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ios * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* ---------- Campos y opciones de los asistentes ---------- */
+.ios-input {
+  display: block; width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: 12px;
+  background: var(--card); color: var(--label); font: inherit; font-size: 20px; letter-spacing: -0.02em;
+  -webkit-appearance: none; appearance: none; outline: none; box-shadow: none; transition: box-shadow 150ms ease-out;
+}
+.ios-input::placeholder { color: var(--label-3); }
+.ios-input:focus { box-shadow: 0 0 0 2px var(--tint); }
+.ios-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px;
+  border-radius: 12px; background: var(--card); text-align: left; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow 150ms ease-out, background-color 120ms ease-out;
+}
+.ios-option:active { background: var(--fill); }
+.ios-option[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--tint); }
+.ios-progress { height: 4px; border-radius: 2px; background: var(--fill-2); overflow: hidden; }
+.ios-progress > div { height: 100%; border-radius: 2px; background: var(--tint); transition: width 250ms ease-out; }
+.ios-error { margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--red-fill); color: var(--red); font-size: 15px; line-height: 20px; font-weight: 500; }
+.ios-actions { position: sticky; bottom: 0; margin: 24px -16px -16px; padding: 12px 16px max(16px, env(safe-area-inset-bottom)); background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 0.5px solid var(--sep); display: flex; gap: 12px; }
+@media (min-width: 640px) { .ios-actions { margin: 24px -24px -24px; padding: 16px 24px 24px; } }
+.ios-actions > .ios-btn { flex: 1; }
+
+.dark .ios .ios-btn:not(.ios-btn-tinted):not(.ios-btn-gray):not(.ios-btn-danger):not(.ios-btn-plain):not(.ios-btn-green) { color: #082f49; }
+
+/* Cabecera de marca (la misma de toda la app) */
+.ios-brand-header { background: linear-gradient(135deg, #1e3a8a, #1e40af 50%, #1e3a8a); box-shadow: 0 4px 12px rgba(0,0,0,0.15); padding-top: env(safe-area-inset-top); }
+
+.ios-embed { background: transparent; }
+@media (min-width: 640px) { .ios-seg-scroll { overflow-x: visible; } }

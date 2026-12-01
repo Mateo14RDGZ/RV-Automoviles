@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { auxilioService } from '../services/apiServices';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { descargarExcelAuxilio, TITULOS_AUXILIO } from '../utils/auxilioExcel';
+import { descargarExcelAuxilio, puedeCompartirArchivos, TITULOS_AUXILIO } from '../utils/auxilioExcel';
 import SelectorMes from '../components/auxilio/SelectorMes';
 import Gastos from '../components/auxilio/Gastos';
 import Reportes from '../components/auxilio/Reportes';
@@ -13,6 +13,9 @@ import ChoferInicio from '../components/auxilio/ChoferInicio';
 import NuevoViaje from '../components/auxilio/NuevoViaje';
 import NuevoGasto from '../components/auxilio/NuevoGasto';
 import DetalleViaje from '../components/auxilio/DetalleViaje';
+import PanelControl from '../components/auxilio/PanelControl';
+import NovedadesBanner from '../components/auxilio/NovedadesBanner';
+import CobroBadge from '../components/auxilio/CobroBadge';
 import {
   hoy, mesActualLocal, restarMeses, rangoDelMes, fechaCorta, importe, aNumero, nombrePeriodo
 } from '../utils/auxilioFormato';
@@ -34,6 +37,10 @@ const AuxilioAdmin = () => {
   // El administrador arranca en el resumen del mes; es lo primero que se quiere ver
   const [pestana, setPestana] = useState('reportes'); // reportes | seguro | particular | gastos | choferes
   const [detalle, setDetalle] = useState(null);
+  const [filtroCobro, setFiltroCobro] = useState('todos'); // todos | pendientes | cobrados
+  const [seleccion, setSeleccion] = useState([]);
+  const [marcando, setMarcando] = useState(false);
+  const compartirExcel = puedeCompartirArchivos();
   const [viajeAbierto, setViajeAbierto] = useState(false);
   const [gastoAbierto, setGastoAbierto] = useState(false);
   const [refrescar, setRefrescar] = useState(0);
@@ -106,7 +113,7 @@ const AuxilioAdmin = () => {
   }, [esAdmin, pestana, cargarChoferes]);
 
   // Al cambiar de pestana o de mes se limpia el filtro por chofer
-  useEffect(() => { setFiltroChofer('todos'); }, [pestana, mes]);
+  useEffect(() => { setFiltroChofer('todos'); setSeleccion([]); }, [pestana, mes]);
 
   const choferesEnLista = useMemo(() => {
     const mapa = new Map();
@@ -114,13 +121,62 @@ const AuxilioAdmin = () => {
     return [...mapa.entries()];
   }, [trabajos]);
 
-  const visibles = useMemo(
+  const delChofer = useMemo(
     () => (filtroChofer === 'todos' ? trabajos : trabajos.filter((t) => String(t.cargadoPorId) === filtroChofer)),
     [trabajos, filtroChofer]
+  );
+  const cuentas = useMemo(() => ({ pendientes: delChofer.filter((t) => !t.cobrado).length, cobrados: delChofer.filter((t) => t.cobrado).length }), [delChofer]);
+  const visibles = useMemo(
+    () => (filtroCobro === 'pendientes' ? delChofer.filter((t) => !t.cobrado) : filtroCobro === 'cobrados' ? delChofer.filter((t) => t.cobrado) : delChofer),
+    [delChofer, filtroCobro]
   );
   const totalPeriodo = useMemo(() => visibles.reduce((suma, t) => suma + (Number(t.total) || 0), 0), [visibles]);
 
   const totalForm = aNumero(form.movida) + aNumero(form.kmExtras) + aNumero(form.otros);
+
+  const cambiarPestana = (id) => { setPestana(id); setFiltroCobro('todos'); setSeleccion([]); };
+
+  // Salto desde el panel o las novedades: va a una pestaña y opcionalmente filtra por cobro o cambia de mes
+  const irA = (id, opciones = {}) => {
+    setPestana(id);
+    setFiltroCobro(opciones.cobro || 'todos');
+    setSeleccion([]);
+    if (opciones.mes) setMes(opciones.mes);
+    else if (opciones.cobro) setMes(ventana.mesActual);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const alternarSeleccion = (id) => setSeleccion((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const todosVisiblesElegidos = visibles.length > 0 && visibles.every((t) => seleccion.includes(t.id));
+
+  const marcarCobro = async (ids, cobrado) => {
+    if (ids.length === 0) return;
+    setMarcando(true);
+    try {
+      await auxilioService.cobroEnLote(ids, cobrado);
+      showToast(cobrado ? `${ids.length === 1 ? 'Viaje marcado' : `${ids.length} viajes marcados`} como cobrado${ids.length === 1 ? '' : 's'}` : `${ids.length === 1 ? 'Viaje marcado' : `${ids.length} viajes marcados`} como pendiente${ids.length === 1 ? '' : 's'}`, 'success');
+      setSeleccion([]);
+      await cargarTrabajos();
+      setRefrescar((r) => r + 1);
+    } catch (error) {
+      showToast(error.message || 'No se pudo actualizar el cobro', 'error');
+    } finally {
+      setMarcando(false);
+    }
+  };
+
+  // Desde el panel "Para revisar": abre el viaje para corregirlo, o lleva a los gastos
+  const corregirDeRevision = async (item) => {
+    if (item.item === 'gasto') { irA('gastos', { mes: item.fecha.slice(0, 7) }); return; }
+    try {
+      const delDia = await auxilioService.trabajos({ tipo: item.tipo, desde: item.fecha, hasta: item.fecha });
+      const t = delDia.find((x) => x.id === item.id);
+      if (t) abrirEditar(t);
+      else showToast('No se encontró el viaje', 'error');
+    } catch (error) {
+      showToast('No se pudo abrir el viaje', 'error');
+    }
+  };
 
   const abrirEditar = (t) => {
     setEditando(t);
@@ -173,8 +229,8 @@ const AuxilioAdmin = () => {
     setExcelAbierto(true);
   };
 
-  const generarExcel = async (e) => {
-    e.preventDefault();
+  const generarExcel = async (e, accion = 'descargar') => {
+    if (e && e.preventDefault) e.preventDefault();
     if (!mesExcel) return;
     setExportando(true);
     try {
@@ -184,9 +240,11 @@ const AuxilioAdmin = () => {
         showToast(`No hay trabajos de ${TITULOS_AUXILIO[tipo].toLowerCase()} en ${nombrePeriodo(mesExcel)}`, 'error');
         return;
       }
-      const nombre = await descargarExcelAuxilio({ tipo, trabajos: delMes, config: config[tipo] || {}, mes: mesExcel });
-      showToast(`Excel descargado: ${nombre}`, 'success');
-      setExcelAbierto(false);
+      const nombre = await descargarExcelAuxilio({ tipo, trabajos: delMes, config: config[tipo] || {}, mes: mesExcel, accion });
+      if (nombre) {
+        showToast(accion === 'compartir' ? 'Excel listo para enviar' : `Excel descargado: ${nombre}`, 'success');
+        setExcelAbierto(false);
+      }
     } catch (error) {
       showToast('No se pudo generar el Excel', 'error');
     } finally {
@@ -258,7 +316,7 @@ const AuxilioAdmin = () => {
   ];
 
   return (
-    <div className="auxilio-app space-y-4 md:space-y-6 pb-24 md:pb-0">
+    <div className="auxilio-app ios ios-embed space-y-4 md:space-y-6 pb-24 md:pb-0">
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3 md:gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
@@ -291,19 +349,15 @@ const AuxilioAdmin = () => {
         )}
       </div>
 
+      {esAdmin && <NovedadesBanner onVer={() => irA('seguro')} />}
+
       {/* Pestanas */}
-      <div className="card p-3 md:p-4">
-        <div className="flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible -mx-1 px-1 pb-1 sm:pb-0 snap-x">
-          {pestanas.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => setPestana(p.id)}
-              className={`btn flex-shrink-0 whitespace-nowrap snap-start ${pestana === p.id ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              {p.texto}
-            </button>
-          ))}
-        </div>
+      <div className="ios-seg ios-seg-scroll" role="group" aria-label="Secciones">
+        {pestanas.map((p) => (
+          <button key={p.id} onClick={() => cambiarPestana(p.id)} aria-pressed={pestana === p.id}>
+            {p.texto}
+          </button>
+        ))}
       </div>
 
       {tipo && (
@@ -376,6 +430,39 @@ const AuxilioAdmin = () => {
             </div>}
           </div>
 
+          {/* Cobro: filtro y acciones en lote */}
+          {!cargando && !errorCarga && trabajos.length > 0 && (
+            <div className="card p-3 md:p-4 space-y-3 hover:translate-y-0">
+              <div className="flex gap-2 overflow-x-auto sm:flex-wrap">
+                {[['todos', 'Todos', delChofer.length], ['pendientes', 'Pendientes de cobro', cuentas.pendientes], ['cobrados', 'Cobrados', cuentas.cobrados]].map(([id, texto, n]) => (
+                  <button
+                    key={id}
+                    onClick={() => { setFiltroCobro(id); setSeleccion([]); }}
+                    className={`btn flex-shrink-0 whitespace-nowrap ${filtroCobro === id ? 'btn-primary' : 'btn-secondary'}`}
+                  >
+                    {texto} ({n})
+                  </button>
+                ))}
+              </div>
+              {seleccion.length > 0 ? (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 px-3 py-2.5">
+                  <div className="font-semibold text-gray-900 dark:text-white flex-1">{seleccion.length} {seleccion.length === 1 ? 'viaje elegido' : 'viajes elegidos'}</div>
+                  <div className="flex flex-wrap gap-2">
+                    <button disabled={marcando} onClick={() => marcarCobro(seleccion, true)} className="btn btn-success text-sm disabled:opacity-50">Marcar como cobrados</button>
+                    <button disabled={marcando} onClick={() => marcarCobro(seleccion, false)} className="btn btn-secondary text-sm disabled:opacity-50">Marcar como pendientes</button>
+                    <button onClick={() => setSeleccion([])} className="btn btn-secondary text-sm">Quitar selección</button>
+                  </div>
+                </div>
+              ) : filtroCobro === 'pendientes' && visibles.length > 0 ? (
+                <button disabled={marcando} onClick={() => setSeleccion(visibles.map((t) => t.id))} className="text-sm font-medium text-primary-700 dark:text-primary-400 underline">
+                  Elegir los {visibles.length} pendientes para marcarlos como cobrados
+                </button>
+              ) : (
+                <p className="text-sm text-gray-500 dark:text-gray-400">Tildá los viajes para marcarlos como cobrados de una vez, o tocá un viaje para ver su detalle.</p>
+              )}
+            </div>
+          )}
+
           {/* Lista */}
           {errorCarga ? (
             <div className="card p-6 text-center text-red-600 dark:text-red-400">{errorCarga}</div>
@@ -395,14 +482,29 @@ const AuxilioAdmin = () => {
                   <table className="w-full text-sm">
                     <thead className="bg-primary-700 text-white">
                       <tr>
-                        {['Fecha', 'Vehículo', 'Recorrido', 'Movida', 'Km extras', 'Peajes', 'Otros', 'Total', 'Cargado por', ...(esAdmin ? [''] : [])].map((c, i) => (
-                          <th key={i} className="px-3 py-3 text-left font-semibold whitespace-nowrap">{c}</th>
+                        {[...(esAdmin ? ['__sel'] : []), 'Fecha', 'Vehículo', 'Recorrido', 'Movida', 'Km extras', 'Peajes', 'Otros', 'Total', 'Cobro', 'Cargado por', ...(esAdmin ? [''] : [])].map((c, i) => (
+                          <th key={i} className="px-3 py-3 text-left font-semibold whitespace-nowrap">
+                            {c === '__sel' ? (
+                              <input
+                                type="checkbox"
+                                aria-label="Elegir todos"
+                                checked={todosVisiblesElegidos}
+                                onChange={() => setSeleccion(todosVisiblesElegidos ? [] : visibles.map((t) => t.id))}
+                                className="w-5 h-5 rounded"
+                              />
+                            ) : c}
+                          </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                       {visibles.map((t) => (
                         <tr key={t.id} onClick={() => setDetalle(t)} className="hover:bg-gray-50 dark:hover:bg-gray-700/40 text-gray-800 dark:text-gray-200 cursor-pointer">
+                          {esAdmin && (
+                            <td className="px-3 py-3 align-top" onClick={(e) => e.stopPropagation()}>
+                              <input type="checkbox" aria-label={`Elegir ${t.matricula}`} checked={seleccion.includes(t.id)} onChange={() => alternarSeleccion(t.id)} className="w-5 h-5 rounded" />
+                            </td>
+                          )}
                           <td className="px-3 py-3 whitespace-nowrap align-top">{fechaCorta(t.fecha)}</td>
                           <td className="px-3 py-3 align-top">
                             <div className="font-semibold whitespace-nowrap">{t.matricula}</div>
@@ -417,6 +519,7 @@ const AuxilioAdmin = () => {
                           <td className="px-3 py-3 text-center align-top">{t.peajes ? 'Sí' : 'No'}</td>
                           <td className="px-3 py-3 text-right whitespace-nowrap align-top">{importe(t.otros)}</td>
                           <td className="px-3 py-3 text-right font-bold whitespace-nowrap align-top">{importe(t.total)}</td>
+                          <td className="px-3 py-3 align-top"><CobroBadge cobrado={t.cobrado} /></td>
                           <td className="px-3 py-3 align-top">{t.cargadoPorNombre}</td>
                           {esAdmin && (
                             <td className="px-3 py-3 whitespace-nowrap text-right align-top">
@@ -440,13 +543,26 @@ const AuxilioAdmin = () => {
                 {visibles.map((t) => (
                   <div key={t.id} onClick={() => setDetalle(t)} className="card p-4 space-y-2 cursor-pointer">
                     <div className="flex justify-between items-start gap-2">
-                      <div>
-                        <div className="font-bold text-gray-900 dark:text-white text-lg">{t.matricula}</div>
-                        <div className="text-sm text-gray-600 dark:text-gray-400">{t.marca}</div>
+                      <div className="flex items-start gap-3">
+                        {esAdmin && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Elegir ${t.matricula}`}
+                            checked={seleccion.includes(t.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => alternarSeleccion(t.id)}
+                            className="w-6 h-6 mt-0.5 rounded"
+                          />
+                        )}
+                        <div>
+                          <div className="font-bold text-gray-900 dark:text-white text-lg">{t.matricula}</div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400">{t.marca}</div>
+                        </div>
                       </div>
                       <div className="text-right">
                         <div className="text-lg font-bold text-primary-700 dark:text-primary-400">{importe(t.total)}</div>
                         <div className="text-xs text-gray-500 dark:text-gray-400">{fechaCorta(t.fecha)}</div>
+                        <CobroBadge cobrado={t.cobrado} className="mt-1" />
                       </div>
                     </div>
                     <div className="text-sm text-gray-700 dark:text-gray-300 flex items-start gap-1.5">
@@ -480,12 +596,18 @@ const AuxilioAdmin = () => {
       )}
 
       {pestana === 'gastos' && <Gastos key={refrescar} esAdmin={esAdmin} ventana={ventana} showToast={showToast} />}
-      {pestana === 'reportes' && esAdmin && <Reportes key={refrescar} ventana={ventana} showToast={showToast} />}
+      {pestana === 'reportes' && esAdmin && (
+        <>
+          <PanelControl ventana={ventana} config={config} showToast={showToast} onIr={irA} onEditarItem={corregirDeRevision} version={refrescar} />
+          <Reportes key={refrescar} ventana={ventana} showToast={showToast} />
+        </>
+      )}
 
       <DetalleViaje
         viaje={detalle}
         onClose={() => setDetalle(null)}
         esAdmin={esAdmin}
+        onCobro={(t, cobrado) => { setDetalle(null); marcarCobro([t.id], cobrado); }}
         onEditar={(t) => { setDetalle(null); abrirEditar(t); }}
         onEliminar={(t) => { setDetalle(null); setABorrar(t); }}
       />
@@ -651,6 +773,11 @@ const AuxilioAdmin = () => {
             <button type="submit" disabled={exportando || !mesExcel} className="btn btn-success flex items-center justify-center gap-2 disabled:opacity-50">
               <Download className="w-4 h-4" /> {exportando ? 'Generando...' : 'Generar Excel'}
             </button>
+            {compartirExcel && (
+              <button type="button" onClick={() => generarExcel(null, 'compartir')} disabled={exportando || !mesExcel} className="btn btn-primary flex items-center justify-center gap-2 disabled:opacity-50">
+                Enviar
+              </button>
+            )}
           </div>
         </form>
       </Modal>
@@ -699,6 +826,7 @@ const AuxilioAdmin = () => {
         title="Eliminar trabajo"
         message={aBorrar ? `Se va a eliminar el trabajo de ${aBorrar.matricula} del ${fechaCorta(aBorrar.fecha)}. Esta acción no se puede deshacer.` : ''}
         confirmText="Eliminar"
+        ios
       />
       <Modal isOpen={!!choferABorrar} onClose={() => setChoferABorrar(null)} title="Eliminar chofer" size="max-w-lg" hoja>
         {choferABorrar && (

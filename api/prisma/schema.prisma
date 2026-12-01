@@ -152,6 +152,9 @@ model TrabajoAuxilio {
   otros            Float?
   total            Float    @default(0)
   observaciones    String?
+  cobrado          Boolean   @default(false) // false: pendiente de cobro
+  fechaCobro       DateTime?
+  revisado         Boolean   @default(false) // el administrador ya lo miro ("esta bien")
   cargadoPorId     Int?
   cargadoPorNombre String
   createdAt        DateTime @default(now())
@@ -159,6 +162,7 @@ model TrabajoAuxilio {
 
   @@index([tipo, fecha])
   @@index([cargadoPorId])
+  @@index([cobrado])
 }
 
 // Datos del encabezado de cada planilla de auxilio
@@ -186,6 +190,7 @@ model GastoAuxilio {
   descripcion      String?
   monto            Float
   litros           Float?   // solo para gasoil
+  revisado         Boolean  @default(false) // el administrador ya lo miro ("esta bien")
   cargadoPorId     Int?
   cargadoPorNombre String
   createdAt        DateTime @default(now())
@@ -193,4 +198,16 @@ model GastoAuxilio {
 
   @@index([fecha])
   @@index([cargadoPorId])
+}
+
+// Celulares del administrador que reciben avisos cuando un chofer carga algo
+model PushSuscripcion {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([usuarioId])
 }

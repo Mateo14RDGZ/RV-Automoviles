@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  mesActual, restarMeses, primerMesActivo, inicioActivo, estaArchivado, nombreVisible, resumirPeriodo
+  mesActual, restarMeses, primerMesActivo, inicioActivo, estaArchivado, nombreVisible, resumirPeriodo, resumirPendientes, detectarRevision
 } = require('../lib/auxilioPeriodos');
 
 const ahora = (texto) => new Date(texto);
@@ -77,4 +77,71 @@ test('resumen sin datos: todo en cero y sin precio por litro', () => {
   assert.equal(r.gastos.gasoil.precioPorLitro, null);
   assert.deepEqual(r.porMes, []);
   assert.deepEqual(r.gastos.porCategoria, []);
+});
+
+test('el resumen del periodo separa lo cobrado de lo pendiente', () => {
+  const r = resumirPeriodo({
+    trabajos: [
+      { fecha: '2026-11-03', tipo: 'seguro', movida: 1000, cobrado: true },
+      { fecha: '2026-11-04', tipo: 'seguro', movida: 500, cobrado: false },
+      { fecha: '2026-11-05', tipo: 'particular', movida: 300, kmExtras: 20, cobrado: true }
+    ],
+    gastos: [], desde: '2026-11-01', hasta: '2026-11-30'
+  });
+  assert.deepEqual(r.cobro, { pendiente: { cantidad: 1, total: 500 }, cobrado: { cantidad: 2, total: 1320 } });
+});
+
+test('lo que falta cobrar: total, por tipo y el mas viejo', () => {
+  const r = resumirPendientes([
+    { fecha: '2026-09-15', tipo: 'seguro', movida: 1000, cobrado: false },
+    { fecha: '2026-11-20', tipo: 'seguro', movida: 500, kmExtras: 100, cobrado: false },
+    { fecha: '2026-11-21', tipo: 'particular', movida: 300, cobrado: false },
+    { fecha: '2026-08-01', tipo: 'seguro', movida: 9999, cobrado: true }
+  ]);
+  assert.equal(r.cantidad, 3);
+  assert.equal(r.total, 1900);
+  assert.deepEqual(r.porTipo, { seguro: { cantidad: 2, total: 1600 }, particular: { cantidad: 1, total: 300 } });
+  assert.equal(r.masAntiguo, '2026-09-15');
+  assert.deepEqual(resumirPendientes([]), { cantidad: 0, total: 0, porTipo: { seguro: { cantidad: 0, total: 0 }, particular: { cantidad: 0, total: 0 } }, masAntiguo: null });
+});
+
+const viaje = (id, fecha, mat, mov, extra = {}) => ({ id, fecha, tipo: 'seguro', matricula: mat, movida: mov, kmExtras: 0, otros: 0, cobrado: true, revisado: false, ...extra });
+
+test('para revisar: sin cobro, repetidos, monto muy alto y seguros sin cobrar hace mucho', () => {
+  const trabajos = [
+    viaje(1, '2026-11-01', 'A1', 1000), viaje(2, '2026-11-02', 'A2', 1100), viaje(3, '2026-11-03', 'A3', 900),
+    viaje(4, '2026-11-04', 'A4', 1000), viaje(5, '2026-11-05', 'A5', 1050),
+    viaje(6, '2026-11-06', 'SINCOBRO', 0),
+    viaje(7, '2026-11-07', 'REP', 800), viaje(8, '2026-11-07', 'rep', 800),
+    viaje(9, '2026-11-08', 'CARO', 9000),
+    viaje(10, '2026-09-01', 'VIEJO', 1000, { cobrado: false }),
+    viaje(11, '2026-11-25', 'RECIENTE', 1000, { cobrado: false })
+  ];
+  const r = detectarRevision({ trabajos, gastos: [], hoy: '2026-12-01' });
+  const por = (motivo) => r.filter((i) => i.motivo === motivo).map((i) => i.titulo.toUpperCase()).sort();
+  assert.deepEqual(por('sin_cobro'), ['SINCOBRO']);
+  assert.deepEqual(por('duplicado'), ['REP', 'REP']);
+  assert.deepEqual(por('monto_alto'), ['CARO']);
+  assert.deepEqual(por('cobro_atrasado'), ['VIEJO']);
+  assert.match(r.find((i) => i.motivo === 'cobro_atrasado').texto, /Hace 91 días/);
+  assert.ok(r.every((i) => i.clave && i.item === 'viaje'));
+});
+
+test('para revisar: lo marcado como revisado no vuelve a aparecer y con pocos datos no se compara', () => {
+  const trabajos = [viaje(1, '2026-11-01', 'A', 0, { revisado: true }), viaje(2, '2026-11-02', 'B', 100), viaje(3, '2026-11-03', 'C', 5000)];
+  const r = detectarRevision({ trabajos, gastos: [], hoy: '2026-12-01' });
+  assert.deepEqual(r, []); // hay menos de 5 viajes: no se compara el monto; el sin cobro ya esta revisado
+});
+
+test('para revisar: gastos repetidos o muy altos', () => {
+  const g = (id, fecha, categoria, monto, extra = {}) => ({ id, fecha, categoria, monto, revisado: false, ...extra });
+  const gastos = [
+    g(1, '2026-11-01', 'gasoil', 2000), g(2, '2026-11-08', 'gasoil', 2100), g(3, '2026-11-15', 'gasoil', 1900),
+    g(4, '2026-11-20', 'gasoil', 2000), g(5, '2026-11-25', 'gasoil', 2050), g(6, '2026-11-26', 'gasoil', 15000),
+    g(7, '2026-11-10', 'otros', 300), g(8, '2026-11-10', 'otros', 300), g(9, '2026-11-11', 'otros', 300, { revisado: true })
+  ];
+  const r = detectarRevision({ trabajos: [], gastos, hoy: '2026-12-01' });
+  assert.deepEqual(r.filter((i) => i.motivo === 'monto_alto').map((i) => i.id), [6]);
+  assert.deepEqual(r.filter((i) => i.motivo === 'duplicado').map((i) => i.id).sort(), [7, 8]);
+  assert.ok(r.every((i) => i.item === 'gasto'));
 });

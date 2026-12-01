@@ -238,6 +238,7 @@ const Gastos = ({ esAdmin, ventana, showToast }) => {
         title="Eliminar gasto"
         message={aBorrar ? `Se va a eliminar el gasto de ${textoCategoria(aBorrar.categoria).toLowerCase()} del ${fechaCorta(aBorrar.fecha)} por ${importe(aBorrar.monto)}.` : ''}
         confirmText="Eliminar"
+        ios
       />
     </div>
   );

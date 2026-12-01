@@ -1,7 +1,24 @@
 import { AlertTriangle, X } from 'lucide-react';
 
-const ConfirmDialog = ({ isOpen, onClose, onConfirm, title, message, confirmText = 'Confirmar', cancelText = 'Cancelar', type = 'danger' }) => {
+const ConfirmDialog = ({ isOpen, onClose, onConfirm, title, message, confirmText = 'Confirmar', cancelText = 'Cancelar', type = 'danger', ios = false }) => {
   if (!isOpen) return null;
+
+  if (ios) {
+    return (
+      <div className="ios fixed inset-0 z-[60] flex items-center justify-center p-4 animate-fadeIn" role="alertdialog" aria-label={title} style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
+        <div className="ios-alert animate-scaleIn">
+          <div className="px-4 pt-5 pb-4">
+            <h3 className="ios-headline">{title}</h3>
+            <p className="ios-foot mt-1" style={{ fontSize: 13, color: 'var(--label)' }}>{message}</p>
+          </div>
+          <div className="ios-alert-actions">
+            <button onClick={onClose}>{cancelText}</button>
+            <button className={type === 'danger' ? 'ios-destructive' : ''} onClick={() => { onConfirm(); onClose(); }}>{confirmText}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const types = {
     danger: {

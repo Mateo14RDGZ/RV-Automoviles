@@ -146,3 +146,17 @@ test('el Excel completo sin datos no falla y deja todo en cero', async () => {
   const buffer = await libro.xlsx.writeBuffer();
   assert.ok(buffer.byteLength > 3000);
 });
+
+test('el Excel por tipo incluye la columna COBRO (Cobrado o Pendiente)', () => {
+  const hoja = hojaDe([trabajo(1, '2026-11-03', { cobrado: true }), trabajo(2, '2026-11-04', { cobrado: false, matricula: 'B' })]);
+  assert.equal(hoja.getCell('M7').value, 'COBRO');
+  assert.equal(hoja.getCell('M8').value, 'Cobrado');
+  assert.equal(hoja.getCell('M9').value, 'Pendiente');
+});
+
+test('el resumen del Excel completo muestra lo cobrado y lo pendiente', () => {
+  const resumen = resumenDe({ cobro: { cobrado: { cantidad: 2, total: 1800 }, pendiente: { cantidad: 1, total: 750 } } });
+  const libro = armarLibroCompleto(ExcelJS, { trabajos: [], gastos: [], resumen, periodo: 'x' });
+  const v = valoresDe(libro.getWorksheet('Resumen'));
+  for (const esperado of ['Ya cobrado', 1800, 'Pendiente de cobro', 750]) assert.ok(v.includes(esperado), `falta ${esperado}`);
+});

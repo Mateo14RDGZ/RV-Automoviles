@@ -1,6 +1,6 @@
 // Service Worker para PWA
-const CACHE_NAME = 'rv-automoviles-v10';
-const CACHE_VERSION = '10.0.0';
+const CACHE_NAME = 'rv-automoviles-v11';
+const CACHE_VERSION = '11.0.0';
 
 // Archivos esenciales que se cachearán durante la instalación
 const STATIC_ASSETS = [
@@ -127,3 +127,37 @@ self.addEventListener('message', (event) => {
 });
 
 console.log('[SW] Service Worker registrado - Versión:', CACHE_VERSION);
+
+// ---------- Avisos (notificaciones push) ----------
+self.addEventListener('push', (event) => {
+  let datos = {};
+  try {
+    datos = event.data ? event.data.json() : {};
+  } catch (error) {
+    datos = {};
+  }
+  event.waitUntil(
+    self.registration.showNotification(datos.titulo || 'RV Automóviles', {
+      body: datos.cuerpo || '',
+      icon: '/icon-192.png',
+      badge: '/icon-72.png',
+      data: { url: datos.url || '/auxilio' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/auxilio';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+      for (const ventana of ventanas) {
+        if ('focus' in ventana) {
+          if ('navigate' in ventana) ventana.navigate(url);
+          return ventana.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    })
+  );
+});

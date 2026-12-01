@@ -55,7 +55,7 @@ const NuevoGasto = ({ isOpen, onClose, onGuardado, ventana, showToast, esAdmin =
 
       {paso === 0 && (
         <div className="space-y-3">
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">¿Qué gastaste?</h3>
+          <h3 className="ios-title-2 mb-2">¿Qué gastaste?</h3>
           {CATEGORIAS_GASTO.map((c) => (
             <Opcion key={c.id} activa={d.categoria === c.id} onClick={() => { setD((x) => ({ ...x, categoria: c.id })); setError(''); }} titulo={c.texto} detalle={DETALLE[c.id]} />
           ))}
@@ -64,7 +64,7 @@ const NuevoGasto = ({ isOpen, onClose, onGuardado, ventana, showToast, esAdmin =
 
       {paso === 1 && (
         <div className="space-y-4">
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">¿Cuánto pagaste?</h3>
+          <h3 className="ios-title-2">¿Cuánto pagaste?</h3>
           <Campo etiqueta="Monto $">
             <input type="text" inputMode="decimal" value={d.monto} onChange={poner('monto')} className={CAMPO_GRANDE} placeholder="0" />
           </Campo>
@@ -76,17 +76,17 @@ const NuevoGasto = ({ isOpen, onClose, onGuardado, ventana, showToast, esAdmin =
           <Campo etiqueta="Alguna nota (opcional)">
             <input type="text" value={d.descripcion} onChange={poner('descripcion')} className={CAMPO_GRANDE} maxLength={200} autoComplete="off" placeholder="Ej: YPF Trinidad" />
           </Campo>
-          <div className="flex justify-between items-center gap-4 rounded-xl border border-gray-200 dark:border-gray-700 px-4 py-3 text-lg">
-            <span className="text-gray-600 dark:text-gray-400">Fecha</span>
+          <div className="ios-group"><div className="ios-row justify-between gap-4">
+            <span className="ios-row-label">Fecha</span>
             {cambiandoFecha ? (
-              <input type="date" value={d.fecha} min={esAdmin ? undefined : `${ventana.primerMesActivo}-01`} max={hoy()} onChange={poner('fecha')} className="input text-lg w-44" />
+              <input type="date" value={d.fecha} min={esAdmin ? undefined : `${ventana.primerMesActivo}-01`} max={hoy()} onChange={poner('fecha')} className="ios-input text-right" style={{ width: 176, minHeight: 40, background: 'var(--fill)', fontSize: 17 }} />
             ) : (
-              <span className="font-semibold text-gray-900 dark:text-white">
+              <span>
                 {d.fecha === hoy() ? 'Hoy' : fechaCorta(d.fecha)}{' '}
-                <button type="button" onClick={() => setCambiandoFecha(true)} className="ml-1 px-3 min-h-[44px] inline-flex items-center text-base font-medium text-primary-700 dark:text-primary-400 underline">Cambiar</button>
+                <button type="button" onClick={() => setCambiandoFecha(true)} className="ml-1 px-3 min-h-[44px] inline-flex items-center ios-tint">Cambiar</button>
               </span>
             )}
-          </div>
+          </div></div>
         </div>
       )}
 

@@ -30,9 +30,9 @@ const ChoferLayout = () => {
   };
 
   return (
-    <div className="auxilio-app min-h-screen bg-gray-50 dark:bg-gray-900">
-      <header className="bg-gradient-to-br from-blue-900 via-blue-800 to-blue-900 shadow-lg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+    <div className="auxilio-app ios min-h-screen">
+      <header className="ios-brand-header sticky top-0 z-20">
+        <div className="max-w-xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2 text-white">
             <span className="text-3xl font-extrabold tracking-tight">RV</span>
             <span className="text-xs font-light uppercase text-white/90" style={{ letterSpacing: '0.25em' }}>Automóviles</span>
@@ -42,18 +42,14 @@ const ChoferLayout = () => {
               <div className="text-sm font-semibold truncate">{user?.email}</div>
               <div className="text-xs text-white/80">Chofer</div>
             </div>
-            <button
-              onClick={salir}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors min-h-[44px]"
-              title="Cerrar sesión"
-            >
+            <button onClick={salir} className="flex items-center gap-2 px-4 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors min-h-[44px]" title="Cerrar sesión">
               <LogOut className="w-4 h-4" />
               <span>Salir</span>
             </button>
           </div>
         </div>
       </header>
-      <main className="max-w-6xl mx-auto px-4 py-4 md:py-8">
+      <main className="max-w-xl mx-auto px-4 pt-3 pb-8 md:pt-8">
         <Outlet />
       </main>
     </div>
