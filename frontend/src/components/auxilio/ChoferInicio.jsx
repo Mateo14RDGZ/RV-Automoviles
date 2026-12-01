@@ -58,24 +58,28 @@ const ChoferInicio = () => {
   usePolling(() => cargar(true), 30000);
 
   return (
-    <div className="space-y-5 md:space-y-6">
+    <div className="space-y-5 md:space-y-6 pb-28 sm:pb-0">
       <div>
         <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white">Hola{nombre ? `, ${nombre}` : ''}</h1>
         <p className="text-lg text-gray-600 dark:text-gray-400 mt-1">¿Qué querés cargar?</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* Celular: los dos botones quedan fijos abajo, al alcance del pulgar. Computadora: arriba, como siempre. */}
+      <div
+        className="fixed bottom-0 inset-x-0 z-30 sm:static sm:z-auto grid grid-cols-2 sm:grid-cols-2 gap-3 sm:gap-4 px-3 pt-3 sm:p-0 bg-white/95 dark:bg-gray-900/95 sm:bg-transparent sm:dark:bg-transparent backdrop-blur border-t border-gray-200 dark:border-gray-700 sm:border-0 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] sm:shadow-none"
+        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      >
         <button
           onClick={() => setViajeAbierto(true)}
-          className="btn btn-primary flex items-center justify-center gap-3 py-6 text-2xl font-extrabold rounded-2xl"
+          className="btn btn-primary flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-3 py-3 sm:py-6 text-lg sm:text-2xl font-extrabold rounded-2xl"
         >
-          <Truck className="w-8 h-8" /> Nuevo viaje
+          <Truck className="w-7 h-7 sm:w-8 sm:h-8" /> Nuevo viaje
         </button>
         <button
           onClick={() => setGastoAbierto(true)}
-          className="btn btn-secondary flex items-center justify-center gap-3 py-6 text-2xl font-extrabold rounded-2xl"
+          className="btn btn-secondary flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-3 py-3 sm:py-6 text-lg sm:text-2xl font-extrabold rounded-2xl"
         >
-          <Fuel className="w-8 h-8" /> Nuevo gasto
+          <Fuel className="w-7 h-7 sm:w-8 sm:h-8" /> Nuevo gasto
         </button>
       </div>
 

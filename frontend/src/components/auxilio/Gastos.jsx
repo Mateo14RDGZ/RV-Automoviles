@@ -194,7 +194,7 @@ const Gastos = ({ esAdmin, ventana, showToast }) => {
         </>
       )}
 
-      <Modal isOpen={formAbierto} onClose={() => setFormAbierto(false)} title={editando ? 'Editar gasto' : 'Nuevo gasto'} size="max-w-lg">
+      <Modal isOpen={formAbierto} onClose={() => setFormAbierto(false)} title={editando ? 'Editar gasto' : 'Nuevo gasto'} size="max-w-lg" hoja>
         <form onSubmit={guardar} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

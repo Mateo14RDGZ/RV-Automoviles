@@ -769,3 +769,15 @@ html.theme-switching *::after {
     animation: none !important;
   }
 }
+
+/* ---------- Servicio de auxilio: pensado primero para el celular ---------- */
+.auxilio-app button,
+.auxilio-app [role='button'],
+.auxilio-app select {
+  touch-action: manipulation; /* evita el zoom por doble toque */
+}
+@media (max-width: 767px) {
+  /* Botones y campos cómodos para el dedo (mínimo 44 px de alto) */
+  .auxilio-app .btn { min-height: 44px; }
+  .auxilio-app .input { min-height: 44px; }
+}

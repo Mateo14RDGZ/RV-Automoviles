@@ -50,7 +50,7 @@ const NuevoGasto = ({ isOpen, onClose, onGuardado, ventana, showToast, esAdmin =
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Nuevo gasto" size="max-w-lg">
+    <Modal isOpen={isOpen} onClose={onClose} title="Nuevo gasto" size="max-w-lg" hoja>
       <Progreso paso={paso} total={2} />
 
       {paso === 0 && (
@@ -83,7 +83,7 @@ const NuevoGasto = ({ isOpen, onClose, onGuardado, ventana, showToast, esAdmin =
             ) : (
               <span className="font-semibold text-gray-900 dark:text-white">
                 {d.fecha === hoy() ? 'Hoy' : fechaCorta(d.fecha)}{' '}
-                <button type="button" onClick={() => setCambiandoFecha(true)} className="ml-2 text-base font-medium text-primary-700 dark:text-primary-400 underline">Cambiar</button>
+                <button type="button" onClick={() => setCambiandoFecha(true)} className="ml-1 px-3 min-h-[44px] inline-flex items-center text-base font-medium text-primary-700 dark:text-primary-400 underline">Cambiar</button>
               </span>
             )}
           </div>

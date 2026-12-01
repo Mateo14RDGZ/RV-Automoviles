@@ -19,7 +19,7 @@ const cargadoEl = (iso) => {
 const DetalleViaje = ({ viaje, onClose, esAdmin = false, onEditar, onEliminar }) => {
   const t = viaje;
   return (
-    <Modal isOpen={!!t} onClose={onClose} title={t ? `Viaje de ${t.matricula}` : ''} size="max-w-lg">
+    <Modal isOpen={!!t} onClose={onClose} title={t ? `Viaje de ${t.matricula}` : ''} size="max-w-lg" hoja>
       {t && (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
@@ -55,8 +55,13 @@ const DetalleViaje = ({ viaje, onClose, esAdmin = false, onEditar, onEliminar })
             Cargado por {t.cargadoPorNombre}{t.createdAt ? ` el ${cargadoEl(t.createdAt)}` : ''}
           </div>
 
+          {/* Los botones quedan fijos abajo para no tener que deslizar hasta el final */}
+          <div
+            className="sticky bottom-0 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 pt-3 pb-4 sm:pb-6 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700"
+            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+          >
           {esAdmin ? (
-            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+            <div className="flex flex-col sm:flex-row gap-3">
               <button onClick={() => onEditar(t)} className="btn btn-secondary flex-1 flex items-center justify-center gap-2 py-3">
                 <Pencil className="w-4 h-4" /> Editar
               </button>
@@ -66,8 +71,9 @@ const DetalleViaje = ({ viaje, onClose, esAdmin = false, onEditar, onEliminar })
               <button onClick={onClose} className="btn btn-secondary flex-1 py-3">Cerrar</button>
             </div>
           ) : (
-            <button onClick={onClose} className="btn btn-primary w-full py-4 text-lg font-bold">Cerrar</button>
+            <button onClick={onClose} className="btn btn-primary w-full py-3.5 text-lg font-bold">Cerrar</button>
           )}
+          </div>
         </div>
       )}
     </Modal>

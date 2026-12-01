@@ -1,11 +1,14 @@
 // Componente de botón de instalación PWA
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Download, X, Smartphone, Share, Plus, Menu } from 'lucide-react';
 import { usePWA } from '../hooks/usePWA';
 
 const InstallPWABanner = () => {
   const { isInstallable, installApp, isiOS, isAndroid, deferredPrompt } = usePWA();
   const [showModal, setShowModal] = useState(false);
+  // En el servicio de auxilio hay botones fijos abajo en el celular: el de instalar se sube para no taparlos
+  const enAuxilio = useLocation().pathname.startsWith('/auxilio');
 
   const handleInstall = async () => {
     console.log('PWA: Iniciando instalación...');
@@ -25,7 +28,7 @@ const InstallPWABanner = () => {
       {/* Botón flotante de instalación */}
       <button
         onClick={() => setShowModal(true)}
-        className="fixed bottom-6 right-6 z-50 p-4 bg-gradient-to-br from-primary-500 via-primary-600 to-purple-600 hover:from-primary-600 hover:via-primary-700 hover:to-purple-700 text-white rounded-full shadow-2xl hover:shadow-3xl transform hover:scale-110 active:scale-95 transition-all duration-200 group"
+        className={`fixed right-6 ${enAuxilio ? 'z-20 bottom-36 md:bottom-6' : 'z-50 bottom-6'} p-4 bg-gradient-to-br from-primary-500 via-primary-600 to-purple-600 hover:from-primary-600 hover:via-primary-700 hover:to-purple-700 text-white rounded-full shadow-2xl hover:shadow-3xl transform hover:scale-110 active:scale-95 transition-all duration-200 group`}
         aria-label="Instalar aplicación"
       >
         <div className="relative">

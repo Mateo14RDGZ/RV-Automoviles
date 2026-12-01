@@ -78,7 +78,7 @@ const NuevoViaje = ({ isOpen, onClose, onGuardado, ventana, showToast, config = 
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Nuevo viaje" size="max-w-lg">
+    <Modal isOpen={isOpen} onClose={onClose} title="Nuevo viaje" size="max-w-lg" hoja>
       <datalist id="lista-matriculas">
         {sugerencias.vehiculos.map((v) => <option key={v.matricula} value={v.matricula}>{v.marca}</option>)}
       </datalist>
@@ -170,7 +170,7 @@ const NuevoViaje = ({ isOpen, onClose, onGuardado, ventana, showToast, config = 
               ) : (
                 <span className="text-right font-semibold text-gray-900 dark:text-white">
                   {d.fecha === hoy() ? 'Hoy' : fechaCorta(d.fecha)}{' '}
-                  <button type="button" onClick={() => setCambiandoFecha(true)} className="ml-2 text-base font-medium text-primary-700 dark:text-primary-400 underline">Cambiar</button>
+                  <button type="button" onClick={() => setCambiandoFecha(true)} className="ml-1 px-3 min-h-[44px] inline-flex items-center text-base font-medium text-primary-700 dark:text-primary-400 underline">Cambiar</button>
                 </span>
               )}
             </div>

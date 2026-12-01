@@ -258,7 +258,7 @@ const AuxilioAdmin = () => {
   ];
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <div className="auxilio-app space-y-4 md:space-y-6 pb-24 md:pb-0">
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3 md:gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
@@ -270,7 +270,11 @@ const AuxilioAdmin = () => {
           </p>
         </div>
         {pestana !== 'choferes' && (
-          <div className="grid grid-cols-2 gap-3 w-full md:w-auto">
+          // Celular: botones fijos abajo, al alcance del pulgar. Computadora: arriba a la derecha, como antes.
+          <div
+            className="fixed bottom-0 inset-x-0 z-30 md:static md:z-auto grid grid-cols-2 gap-3 px-3 pt-3 md:p-0 md:w-auto bg-white/95 dark:bg-gray-900/95 md:bg-transparent md:dark:bg-transparent backdrop-blur border-t border-gray-200 dark:border-gray-700 md:border-0 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] md:shadow-none"
+            style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+          >
             <button onClick={() => setViajeAbierto(true)} className="btn btn-primary flex items-center justify-center gap-2 py-3 text-base font-bold">
               <Plus className="w-5 h-5" /> Nuevo viaje
             </button>
@@ -289,12 +293,12 @@ const AuxilioAdmin = () => {
 
       {/* Pestanas */}
       <div className="card p-3 md:p-4">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible -mx-1 px-1 pb-1 sm:pb-0 snap-x">
           {pestanas.map((p) => (
             <button
               key={p.id}
               onClick={() => setPestana(p.id)}
-              className={`btn ${pestana === p.id ? 'btn-primary' : 'btn-secondary'}`}
+              className={`btn flex-shrink-0 whitespace-nowrap snap-start ${pestana === p.id ? 'btn-primary' : 'btn-secondary'}`}
             >
               {p.texto}
             </button>
@@ -541,6 +545,7 @@ const AuxilioAdmin = () => {
         onClose={() => setFormAbierto(false)}
         title={editando ? 'Editar trabajo' : `Nuevo trabajo de ${tipo ? TITULOS_AUXILIO[tipo].toLowerCase() : ''}`}
         size="max-w-2xl"
+        hoja
       >
         <form onSubmit={guardar} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -603,7 +608,7 @@ const AuxilioAdmin = () => {
       </Modal>
 
       {/* Datos de la planilla */}
-      <Modal isOpen={configAbierto} onClose={() => setConfigAbierto(false)} title={`Datos de la planilla de ${tipo ? TITULOS_AUXILIO[tipo].toLowerCase() : ''}`} size="max-w-lg">
+      <Modal isOpen={configAbierto} onClose={() => setConfigAbierto(false)} title={`Datos de la planilla de ${tipo ? TITULOS_AUXILIO[tipo].toLowerCase() : ''}`} size="max-w-lg" hoja>
         <form onSubmit={guardarConfig} className="space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-400">Aparecen en el encabezado de la planilla y del Excel.</p>
           <div>
@@ -632,7 +637,7 @@ const AuxilioAdmin = () => {
       </Modal>
 
       {/* Excel: pregunta de que mes */}
-      <Modal isOpen={excelAbierto} onClose={() => setExcelAbierto(false)} title={`Excel de ${tipo ? TITULOS_AUXILIO[tipo].toLowerCase() : ''}`} size="max-w-md">
+      <Modal isOpen={excelAbierto} onClose={() => setExcelAbierto(false)} title={`Excel de ${tipo ? TITULOS_AUXILIO[tipo].toLowerCase() : ''}`} size="max-w-md" hoja>
         <form onSubmit={generarExcel} className="space-y-4">
           <div>
             <Etiqueta>¿De qué mes querés generar el Excel?</Etiqueta>
@@ -651,7 +656,7 @@ const AuxilioAdmin = () => {
       </Modal>
 
       {/* Nuevo chofer */}
-      <Modal isOpen={choferNuevoAbierto} onClose={() => setChoferNuevoAbierto(false)} title="Nuevo chofer" size="max-w-lg">
+      <Modal isOpen={choferNuevoAbierto} onClose={() => setChoferNuevoAbierto(false)} title="Nuevo chofer" size="max-w-lg" hoja>
         <form onSubmit={crearChofer} className="space-y-4">
           <div>
             <Etiqueta>Nombre completo</Etiqueta>
@@ -674,7 +679,7 @@ const AuxilioAdmin = () => {
       </Modal>
 
       {/* Cambiar contraseña */}
-      <Modal isOpen={!!passAbierto} onClose={() => setPassAbierto(null)} title={`Contraseña de ${passAbierto?.nombre || ''}`} size="max-w-md">
+      <Modal isOpen={!!passAbierto} onClose={() => setPassAbierto(null)} title={`Contraseña de ${passAbierto?.nombre || ''}`} size="max-w-md" hoja>
         <form onSubmit={cambiarPassword} className="space-y-4">
           <div>
             <Etiqueta>Nueva contraseña (mínimo 8 caracteres)</Etiqueta>
@@ -695,7 +700,7 @@ const AuxilioAdmin = () => {
         message={aBorrar ? `Se va a eliminar el trabajo de ${aBorrar.matricula} del ${fechaCorta(aBorrar.fecha)}. Esta acción no se puede deshacer.` : ''}
         confirmText="Eliminar"
       />
-      <Modal isOpen={!!choferABorrar} onClose={() => setChoferABorrar(null)} title="Eliminar chofer" size="max-w-lg">
+      <Modal isOpen={!!choferABorrar} onClose={() => setChoferABorrar(null)} title="Eliminar chofer" size="max-w-lg" hoja>
         {choferABorrar && (
           <div className="space-y-4">
             <p className="text-gray-700 dark:text-gray-300">

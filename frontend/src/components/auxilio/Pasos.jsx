@@ -46,9 +46,9 @@ export const Aviso = ({ children }) =>
   ) : null;
 
 export const Botones = ({ puedeVolver, onAtras, onSiguiente, textoSiguiente = 'Siguiente', cargando, tipoFinal }) => (
-  <div className="mt-6 flex flex-col-reverse sm:flex-row gap-3">
+  <div className="sticky bottom-0 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 mt-6 px-4 sm:px-6 pt-3 pb-4 sm:pb-6 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700 flex flex-col-reverse sm:flex-row gap-3" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
     {puedeVolver && (
-      <button type="button" onClick={onAtras} className="btn btn-secondary flex items-center justify-center gap-2 py-4 text-lg sm:w-40">
+      <button type="button" onClick={onAtras} className="btn btn-secondary flex items-center justify-center gap-2 py-3.5 text-lg sm:w-40">
         <ChevronLeft className="w-5 h-5" /> Atrás
       </button>
     )}
@@ -56,7 +56,7 @@ export const Botones = ({ puedeVolver, onAtras, onSiguiente, textoSiguiente = 'S
       type="button"
       onClick={onSiguiente}
       disabled={cargando}
-      className={`btn ${tipoFinal ? 'btn-success' : 'btn-primary'} flex-1 flex items-center justify-center gap-2 py-4 text-xl font-bold disabled:opacity-50`}
+      className={`btn ${tipoFinal ? 'btn-success' : 'btn-primary'} flex-1 flex items-center justify-center gap-2 py-3.5 text-xl font-bold disabled:opacity-50`}
     >
       {cargando ? 'Guardando...' : textoSiguiente} {!tipoFinal && !cargando && <ChevronRight className="w-5 h-5" />}
     </button>
