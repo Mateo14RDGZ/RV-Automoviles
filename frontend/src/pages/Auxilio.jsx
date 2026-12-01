@@ -12,6 +12,7 @@ import Reportes from '../components/auxilio/Reportes';
 import ChoferInicio from '../components/auxilio/ChoferInicio';
 import NuevoViaje from '../components/auxilio/NuevoViaje';
 import NuevoGasto from '../components/auxilio/NuevoGasto';
+import DetalleViaje from '../components/auxilio/DetalleViaje';
 import {
   hoy, mesActualLocal, restarMeses, rangoDelMes, fechaCorta, importe, aNumero, nombrePeriodo
 } from '../utils/auxilioFormato';
@@ -32,6 +33,7 @@ const AuxilioAdmin = () => {
 
   // El administrador arranca en el resumen del mes; es lo primero que se quiere ver
   const [pestana, setPestana] = useState('reportes'); // reportes | seguro | particular | gastos | choferes
+  const [detalle, setDetalle] = useState(null);
   const [viajeAbierto, setViajeAbierto] = useState(false);
   const [gastoAbierto, setGastoAbierto] = useState(false);
   const [refrescar, setRefrescar] = useState(0);
@@ -396,7 +398,7 @@ const AuxilioAdmin = () => {
                     </thead>
                     <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                       {visibles.map((t) => (
-                        <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40 text-gray-800 dark:text-gray-200">
+                        <tr key={t.id} onClick={() => setDetalle(t)} className="hover:bg-gray-50 dark:hover:bg-gray-700/40 text-gray-800 dark:text-gray-200 cursor-pointer">
                           <td className="px-3 py-3 whitespace-nowrap align-top">{fechaCorta(t.fecha)}</td>
                           <td className="px-3 py-3 align-top">
                             <div className="font-semibold whitespace-nowrap">{t.matricula}</div>
@@ -414,10 +416,10 @@ const AuxilioAdmin = () => {
                           <td className="px-3 py-3 align-top">{t.cargadoPorNombre}</td>
                           {esAdmin && (
                             <td className="px-3 py-3 whitespace-nowrap text-right align-top">
-                              <button onClick={() => abrirEditar(t)} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" title="Editar">
+                              <button onClick={(e) => { e.stopPropagation(); abrirEditar(t); }} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" title="Editar">
                                 <Pencil className="w-4 h-4" />
                               </button>
-                              <button onClick={() => setABorrar(t)} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400" title="Eliminar">
+                              <button onClick={(e) => { e.stopPropagation(); setABorrar(t); }} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400" title="Eliminar">
                                 <Trash2 className="w-4 h-4" />
                               </button>
                             </td>
@@ -432,7 +434,7 @@ const AuxilioAdmin = () => {
               {/* Celular */}
               <div className="md:hidden space-y-3">
                 {visibles.map((t) => (
-                  <div key={t.id} className="card p-4 space-y-2">
+                  <div key={t.id} onClick={() => setDetalle(t)} className="card p-4 space-y-2 cursor-pointer">
                     <div className="flex justify-between items-start gap-2">
                       <div>
                         <div className="font-bold text-gray-900 dark:text-white text-lg">{t.matricula}</div>
@@ -457,10 +459,10 @@ const AuxilioAdmin = () => {
                     <div className="text-xs text-gray-500 dark:text-gray-400">Cargado por {t.cargadoPorNombre}</div>
                     {esAdmin && (
                       <div className="flex gap-2 pt-1">
-                        <button onClick={() => abrirEditar(t)} className="btn btn-secondary flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
+                        <button onClick={(e) => { e.stopPropagation(); abrirEditar(t); }} className="btn btn-secondary flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
                           <Pencil className="w-4 h-4" /> Editar
                         </button>
-                        <button onClick={() => setABorrar(t)} className="btn btn-danger flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
+                        <button onClick={(e) => { e.stopPropagation(); setABorrar(t); }} className="btn btn-danger flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
                           <Trash2 className="w-4 h-4" /> Eliminar
                         </button>
                       </div>
@@ -476,6 +478,13 @@ const AuxilioAdmin = () => {
       {pestana === 'gastos' && <Gastos key={refrescar} esAdmin={esAdmin} ventana={ventana} showToast={showToast} />}
       {pestana === 'reportes' && esAdmin && <Reportes key={refrescar} ventana={ventana} showToast={showToast} />}
 
+      <DetalleViaje
+        viaje={detalle}
+        onClose={() => setDetalle(null)}
+        esAdmin={esAdmin}
+        onEditar={(t) => { setDetalle(null); abrirEditar(t); }}
+        onEliminar={(t) => { setDetalle(null); setABorrar(t); }}
+      />
       <NuevoViaje
         isOpen={viajeAbierto}
         onClose={() => setViajeAbierto(false)}

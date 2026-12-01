@@ -6,6 +6,7 @@ import { usePolling } from '../../utils/usePolling';
 import SelectorMes from './SelectorMes';
 import NuevoViaje from './NuevoViaje';
 import NuevoGasto from './NuevoGasto';
+import DetalleViaje from './DetalleViaje';
 import { mesActualLocal, restarMeses, rangoDelMes, fechaCorta, importe, textoCategoria, nombrePeriodo } from '../../utils/auxilioFormato';
 
 // Pantalla de los choferes: dos botones grandes y la lista de lo que cargaron.
@@ -20,6 +21,7 @@ const ChoferInicio = () => {
   const [errorCarga, setErrorCarga] = useState('');
   const [config, setConfig] = useState({ seguro: {}, particular: {} });
   const [viajeAbierto, setViajeAbierto] = useState(false);
+  const [detalle, setDetalle] = useState(null);
   const [gastoAbierto, setGastoAbierto] = useState(false);
 
   useEffect(() => {
@@ -91,13 +93,21 @@ const ChoferInicio = () => {
         <>
           <section className="space-y-3">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">Mis viajes de {nombrePeriodo(mes)} ({viajes.length})</h2>
+            {viajes.length > 0 && <p className="text-sm text-gray-500 dark:text-gray-400 -mt-1">Tocá un viaje para ver todos sus datos.</p>}
             {viajes.length === 0 ? (
               <div className="card p-6 text-center text-lg text-gray-500 dark:text-gray-400">
                 Todavía no cargaste viajes. Tocá <strong>Nuevo viaje</strong> para empezar.
               </div>
             ) : (
               viajes.map((t) => (
-                <div key={t.id} className="card p-4 space-y-1 hover:translate-y-0">
+                <div
+                  key={t.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDetalle(t)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetalle(t); } }}
+                  className="card p-4 space-y-1 hover:translate-y-0 cursor-pointer active:scale-[0.99]"
+                >
                   <div className="flex justify-between items-start gap-3">
                     <div>
                       <div className="text-xl font-bold text-gray-900 dark:text-white">{t.matricula}</div>
@@ -139,6 +149,7 @@ const ChoferInicio = () => {
         </>
       )}
 
+      <DetalleViaje viaje={detalle} onClose={() => setDetalle(null)} />
       <NuevoViaje isOpen={viajeAbierto} onClose={() => setViajeAbierto(false)} onGuardado={() => cargar()} ventana={ventana} showToast={showToast} config={config} />
       <NuevoGasto isOpen={gastoAbierto} onClose={() => setGastoAbierto(false)} onGuardado={() => cargar()} ventana={ventana} showToast={showToast} />
     </div>
