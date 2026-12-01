@@ -177,3 +177,20 @@ model ChoferAuxilio {
   nombre    String
   createdAt DateTime @default(now())
 }
+
+// Gastos del camion de auxilio (gasoil, mantenimiento, etc.)
+model GastoAuxilio {
+  id               Int      @id @default(autoincrement())
+  fecha            DateTime
+  categoria        String   // "gasoil", "mantenimiento", "neumaticos", "peajes" u "otros"
+  descripcion      String?
+  monto            Float
+  litros           Float?   // solo para gasoil
+  cargadoPorId     Int?
+  cargadoPorNombre String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([fecha])
+  @@index([cargadoPorId])
+}

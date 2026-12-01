@@ -4,6 +4,9 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { body: validarCampo, validationResult } = require('express-validator');
+const {
+  MESES_ACTIVOS, CATEGORIAS_GASTO, mesActual, primerMesActivo, inicioActivo, estaArchivado, nombreVisible, resumirPeriodo
+} = require('./auxilioPeriodos');
 
 const TIPOS = ['seguro', 'particular'];
 const MAX_TRABAJOS = 5000;
@@ -82,7 +85,41 @@ const prepararTrabajo = (body, { exigirTipo }) => {
   return { datos };
 };
 
-const mostrarTrabajo = (trabajo) => ({ ...trabajo, fecha: trabajo.fecha.toISOString().slice(0, 10) });
+const MENSAJE_ARCHIVADO = 'Ese mes ya está archivado (pasaron más de 3 meses) y no se puede modificar';
+
+const mostrarTrabajo = (trabajo) => {
+  const fecha = trabajo.fecha.toISOString().slice(0, 10);
+  return { ...trabajo, fecha, cargadoPorNombre: nombreVisible(trabajo.cargadoPorNombre), archivado: estaArchivado(fecha) };
+};
+
+// Valida y normaliza los datos de un gasto. Devuelve { error } o { datos }.
+const prepararGasto = (body) => {
+  const datos = {};
+  const fecha = aFecha(body.fecha);
+  if (!fecha) return { error: 'La fecha no es válida' };
+  datos.fecha = fecha;
+
+  if (!CATEGORIAS_GASTO.includes(body.categoria)) return { error: 'La categoría del gasto no es válida' };
+  datos.categoria = body.categoria;
+
+  const monto = aMonto(body.monto);
+  if (monto === undefined || monto === null || monto <= 0) return { error: 'El monto debe ser un número mayor a cero' };
+  datos.monto = monto;
+
+  const litros = aMonto(body.litros);
+  if (litros === undefined) return { error: 'Los litros deben ser un número mayor o igual a cero' };
+  datos.litros = datos.categoria === 'gasoil' ? litros : null;
+
+  const descripcion = aTexto(body.descripcion, 200);
+  if (descripcion === undefined) return { error: 'La descripción es demasiado larga (máximo 200 caracteres)' };
+  datos.descripcion = descripcion;
+  return { datos };
+};
+
+const mostrarGasto = (gasto) => {
+  const fecha = gasto.fecha.toISOString().slice(0, 10);
+  return { ...gasto, fecha, cargadoPorNombre: nombreVisible(gasto.cargadoPorNombre), archivado: estaArchivado(fecha) };
+};
 
 const crearRouterAuxilio = (prisma) => {
   const router = express.Router();
@@ -124,7 +161,7 @@ const crearRouterAuxilio = (prisma) => {
       const chofer = await prisma.choferAuxilio.findUnique({ where: { usuarioId: usuario.id } });
       if (chofer) return chofer.nombre;
     }
-    return usuario.email || 'Administrador';
+    return nombreVisible(usuario.email);
   };
 
   router.use(autenticar);
@@ -132,7 +169,13 @@ const crearRouterAuxilio = (prisma) => {
   // Quien esta conectado (para mostrar su nombre)
   router.get('/yo', async (req, res) => {
     try {
-      res.json({ rol: req.user.rol, nombre: await nombreDe(req.user) });
+      res.json({
+        rol: req.user.rol,
+        nombre: await nombreDe(req.user),
+        mesActual: mesActual(),
+        primerMesActivo: primerMesActivo(),
+        mesesActivos: MESES_ACTIVOS
+      });
     } catch (error) {
       fallo(res, error, 'Error al obtener el usuario');
     }
@@ -162,6 +205,9 @@ const crearRouterAuxilio = (prisma) => {
       }
       if (req.user.rol === 'chofer') {
         where.cargadoPorId = req.user.id;
+        where.fecha = { ...(where.fecha || {}) };
+        const inicio = aFecha(inicioActivo());
+        if (!where.fecha.gte || where.fecha.gte < inicio) where.fecha.gte = inicio;
       } else if (choferId !== undefined) {
         const id = parseInt(choferId, 10);
         if (!Number.isInteger(id)) return res.status(400).json({ error: 'Chofer inválido' });
@@ -183,6 +229,7 @@ const crearRouterAuxilio = (prisma) => {
     try {
       const { error, datos } = prepararTrabajo(req.body || {}, { exigirTipo: true });
       if (error) return res.status(400).json({ error });
+      if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
       const trabajo = await prisma.trabajoAuxilio.create({
         data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: await nombreDe(req.user) }
       });
@@ -198,8 +245,10 @@ const crearRouterAuxilio = (prisma) => {
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.trabajoAuxilio.findUnique({ where: { id } });
       if (!actual) return res.status(404).json({ error: 'Trabajo no encontrado' });
+      if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
       const { error, datos } = prepararTrabajo(req.body || {}, { exigirTipo: false });
       if (error) return res.status(400).json({ error });
+      if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
       const trabajo = await prisma.trabajoAuxilio.update({ where: { id }, data: datos });
       res.json(mostrarTrabajo(trabajo));
     } catch (error) {
@@ -211,11 +260,115 @@ const crearRouterAuxilio = (prisma) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
-      const resultado = await prisma.trabajoAuxilio.deleteMany({ where: { id } });
-      if (resultado.count === 0) return res.status(404).json({ error: 'Trabajo no encontrado' });
+      const actual = await prisma.trabajoAuxilio.findUnique({ where: { id } });
+      if (!actual) return res.status(404).json({ error: 'Trabajo no encontrado' });
+      if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
+      await prisma.trabajoAuxilio.deleteMany({ where: { id } });
       res.json({ mensaje: 'Trabajo eliminado' });
     } catch (error) {
       fallo(res, error, 'Error al eliminar el trabajo');
+    }
+  });
+
+  // ---------- Gastos (gasoil, mantenimiento, etc.) ----------
+  router.get('/gastos', async (req, res) => {
+    try {
+      const { categoria, desde, hasta } = req.query;
+      const where = {};
+      if (categoria !== undefined) {
+        if (!CATEGORIAS_GASTO.includes(categoria)) return res.status(400).json({ error: 'Categoría inválida' });
+        where.categoria = categoria;
+      }
+      where.fecha = {};
+      if (desde !== undefined) {
+        const fecha = aFecha(desde);
+        if (!fecha) return res.status(400).json({ error: 'Fecha "desde" inválida' });
+        where.fecha.gte = fecha;
+      }
+      if (hasta !== undefined) {
+        const fecha = aFecha(hasta);
+        if (!fecha) return res.status(400).json({ error: 'Fecha "hasta" inválida' });
+        where.fecha.lte = fecha;
+      }
+      if (req.user.rol === 'chofer') {
+        where.cargadoPorId = req.user.id;
+        const inicio = aFecha(inicioActivo());
+        if (!where.fecha.gte || where.fecha.gte < inicio) where.fecha.gte = inicio;
+      }
+      const gastos = await prisma.gastoAuxilio.findMany({
+        where,
+        orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+        take: MAX_TRABAJOS
+      });
+      res.json(gastos.map(mostrarGasto));
+    } catch (error) {
+      fallo(res, error, 'Error al obtener los gastos');
+    }
+  });
+
+  router.post('/gastos', async (req, res) => {
+    try {
+      const { error, datos } = prepararGasto(req.body || {});
+      if (error) return res.status(400).json({ error });
+      if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
+      const gasto = await prisma.gastoAuxilio.create({
+        data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: await nombreDe(req.user) }
+      });
+      res.status(201).json(mostrarGasto(gasto));
+    } catch (error) {
+      fallo(res, error, 'Error al guardar el gasto');
+    }
+  });
+
+  router.put('/gastos/:id', soloAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
+      const actual = await prisma.gastoAuxilio.findUnique({ where: { id } });
+      if (!actual) return res.status(404).json({ error: 'Gasto no encontrado' });
+      if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
+      const { error, datos } = prepararGasto(req.body || {});
+      if (error) return res.status(400).json({ error });
+      if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
+      res.json(mostrarGasto(await prisma.gastoAuxilio.update({ where: { id }, data: datos })));
+    } catch (error) {
+      fallo(res, error, 'Error al actualizar el gasto');
+    }
+  });
+
+  router.delete('/gastos/:id', soloAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
+      const actual = await prisma.gastoAuxilio.findUnique({ where: { id } });
+      if (!actual) return res.status(404).json({ error: 'Gasto no encontrado' });
+      if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
+      await prisma.gastoAuxilio.deleteMany({ where: { id } });
+      res.json({ mensaje: 'Gasto eliminado' });
+    } catch (error) {
+      fallo(res, error, 'Error al eliminar el gasto');
+    }
+  });
+
+  // ---------- Reportes (solo administrador) ----------
+  router.get('/reportes', soloAdmin, async (req, res) => {
+    try {
+      const desde = aFecha(req.query.desde);
+      const hasta = aFecha(req.query.hasta);
+      if (!desde || !hasta) return res.status(400).json({ error: 'Indicá las fechas "desde" y "hasta"' });
+      if (hasta < desde) return res.status(400).json({ error: 'La fecha "hasta" no puede ser anterior a "desde"' });
+      if ((hasta - desde) / 86400000 > 400) return res.status(400).json({ error: 'El período no puede superar 13 meses' });
+      const rango = { gte: desde, lte: hasta };
+      const [trabajos, gastos] = await Promise.all([
+        prisma.trabajoAuxilio.findMany({
+          where: { fecha: rango },
+          select: { fecha: true, tipo: true, movida: true, kmExtras: true, otros: true, peajes: true, cargadoPorNombre: true }
+        }),
+        prisma.gastoAuxilio.findMany({ where: { fecha: rango }, select: { fecha: true, categoria: true, monto: true, litros: true } })
+      ]);
+      res.json(resumirPeriodo({ trabajos, gastos, desde: req.query.desde, hasta: req.query.hasta }));
+    } catch (error) {
+      fallo(res, error, 'Error al armar el reporte');
     }
   });
 

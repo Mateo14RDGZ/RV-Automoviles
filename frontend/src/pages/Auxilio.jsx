@@ -5,31 +5,13 @@ import { useToast } from '../context/ToastContext';
 import { auxilioService } from '../services/apiServices';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { descargarExcelAuxilio, nombrePeriodo, TITULOS_AUXILIO } from '../utils/auxilioExcel';
-
-const pad = (n) => String(n).padStart(2, '0');
-const hoy = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-const mesActual = () => hoy().slice(0, 7);
-const rangoDelMes = (mes) => {
-  const [anio, m] = mes.split('-').map(Number);
-  const ultimo = new Date(Date.UTC(anio, m, 0)).getUTCDate();
-  return { desde: `${mes}-01`, hasta: `${mes}-${pad(ultimo)}` };
-};
-const fechaCorta = (texto) => {
-  const [anio, mes, dia] = String(texto).slice(0, 10).split('-');
-  return `${dia}/${mes}/${anio}`;
-};
-const importe = (valor) =>
-  valor === null || valor === undefined || valor === ''
-    ? '-'
-    : `$ ${new Intl.NumberFormat('es-UY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(valor))}`;
-const aNumero = (texto) => {
-  const n = Number(String(texto ?? '').replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-};
+import { descargarExcelAuxilio, TITULOS_AUXILIO } from '../utils/auxilioExcel';
+import SelectorMes from '../components/auxilio/SelectorMes';
+import Gastos from '../components/auxilio/Gastos';
+import Reportes from '../components/auxilio/Reportes';
+import {
+  hoy, mesActualLocal, restarMeses, rangoDelMes, fechaCorta, importe, aNumero, nombrePeriodo
+} from '../utils/auxilioFormato';
 
 const FORM_VACIO = () => ({
   fecha: hoy(), matricula: '', marca: '', origen: '', destino: '',
@@ -45,8 +27,11 @@ const Auxilio = () => {
   const { showToast } = useToast();
   const esAdmin = user?.rol === 'admin';
 
-  const [pestana, setPestana] = useState('seguro'); // seguro | particular | choferes
-  const [mes, setMes] = useState(mesActual());
+  const [pestana, setPestana] = useState('seguro'); // seguro | particular | gastos | reportes | choferes
+  const [ventana, setVentana] = useState(() => ({ mesActual: mesActualLocal(), primerMesActivo: restarMeses(mesActualLocal(), 2) }));
+  const [mes, setMes] = useState(mesActualLocal());
+  const [excelAbierto, setExcelAbierto] = useState(false);
+  const [mesExcel, setMesExcel] = useState(mesActualLocal());
   const [trabajos, setTrabajos] = useState([]);
   const [config, setConfig] = useState({ seguro: {}, particular: {} });
   const [nombreUsuario, setNombreUsuario] = useState('');
@@ -71,7 +56,8 @@ const Auxilio = () => {
   const [passNueva, setPassNueva] = useState('');
   const [choferABorrar, setChoferABorrar] = useState(null);
 
-  const tipo = pestana === 'choferes' ? null : pestana;
+  const tipo = pestana === 'seguro' || pestana === 'particular' ? pestana : null;
+  const archivado = mes < ventana.primerMesActivo;
 
   const cargarTrabajos = useCallback(async () => {
     if (!tipo) return;
@@ -99,7 +85,10 @@ const Auxilio = () => {
   useEffect(() => { cargarTrabajos(); }, [cargarTrabajos]);
 
   useEffect(() => {
-    auxilioService.yo().then((d) => setNombreUsuario(d.nombre || '')).catch(() => {});
+    auxilioService.yo().then((d) => {
+      setNombreUsuario(d.nombre || '');
+      if (d.mesActual && d.primerMesActivo) setVentana({ mesActual: d.mesActual, primerMesActivo: d.primerMesActivo });
+    }).catch(() => {});
     auxilioService.config().then(setConfig).catch(() => {});
   }, []);
 
@@ -176,11 +165,25 @@ const Auxilio = () => {
     }
   };
 
-  const descargarExcel = async () => {
+  const abrirExcel = () => {
+    setMesExcel(mes > ventana.mesActual ? ventana.mesActual : mes);
+    setExcelAbierto(true);
+  };
+
+  const generarExcel = async (e) => {
+    e.preventDefault();
+    if (!mesExcel) return;
     setExportando(true);
     try {
-      const nombre = await descargarExcelAuxilio({ tipo, trabajos: visibles, config: config[tipo] || {}, mes });
+      const { desde, hasta } = rangoDelMes(mesExcel);
+      const delMes = await auxilioService.trabajos({ tipo, desde, hasta });
+      if (delMes.length === 0) {
+        showToast(`No hay trabajos de ${TITULOS_AUXILIO[tipo].toLowerCase()} en ${nombrePeriodo(mesExcel)}`, 'error');
+        return;
+      }
+      const nombre = await descargarExcelAuxilio({ tipo, trabajos: delMes, config: config[tipo] || {}, mes: mesExcel });
       showToast(`Excel descargado: ${nombre}`, 'success');
+      setExcelAbierto(false);
     } catch (error) {
       showToast('No se pudo generar el Excel', 'error');
     } finally {
@@ -245,7 +248,8 @@ const Auxilio = () => {
   const pestanas = [
     { id: 'seguro', texto: 'Seguros' },
     { id: 'particular', texto: 'Particulares' },
-    ...(esAdmin ? [{ id: 'choferes', texto: 'Choferes' }] : [])
+    { id: 'gastos', texto: 'Gastos' },
+    ...(esAdmin ? [{ id: 'reportes', texto: 'Reportes' }, { id: 'choferes', texto: 'Choferes' }] : [])
   ];
 
   return (
@@ -260,7 +264,7 @@ const Auxilio = () => {
             {esAdmin ? 'Trabajos del camión de auxilio' : `Hola${nombreUsuario ? `, ${nombreUsuario}` : ''}. Cargá acá los trabajos del camión.`}
           </p>
         </div>
-        {tipo && (
+        {tipo && !archivado && (
           <button onClick={abrirNuevo} className="btn btn-primary flex items-center justify-center gap-2 w-full md:w-auto py-3 md:py-2">
             <Plus className="w-5 h-5" />
             <span className="text-base md:text-base">Nuevo trabajo</span>
@@ -294,10 +298,7 @@ const Auxilio = () => {
           {/* Datos de la planilla y filtros */}
           <div className="card p-4 md:p-6 space-y-4">
             <div className="flex flex-col md:flex-row md:items-end gap-3 md:gap-4">
-              <div className="md:w-56">
-                <Etiqueta>Mes</Etiqueta>
-                <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} className="input" />
-              </div>
+              <SelectorMes mes={mes} onChange={setMes} ventana={ventana} esAdmin={esAdmin} />
               {esAdmin && choferesEnLista.length > 0 && (
                 <div className="md:w-64">
                   <Etiqueta>Cargado por</Etiqueta>
@@ -313,12 +314,11 @@ const Auxilio = () => {
                     <Settings className="w-4 h-4" /> Datos de la planilla
                   </button>
                   <button
-                    onClick={descargarExcel}
-                    disabled={exportando || cargando || visibles.length === 0}
-                    className="btn btn-success flex items-center justify-center gap-2 disabled:opacity-50"
-                    title={visibles.length === 0 ? 'No hay trabajos en este mes' : 'Descargar la planilla en Excel'}
+                    onClick={abrirExcel}
+                    className="btn btn-success flex items-center justify-center gap-2"
+                    title="Descargar la planilla en Excel"
                   >
-                    <Download className="w-4 h-4" /> {exportando ? 'Generando...' : 'Descargar Excel'}
+                    <Download className="w-4 h-4" /> Descargar Excel
                   </button>
                 </div>
               )}
@@ -344,16 +344,23 @@ const Auxilio = () => {
             </div>
           </div>
 
+          {archivado && (
+            <div className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3">
+              Mes archivado (pasaron más de 3 meses): solo se puede consultar y descargar en Excel.
+            </div>
+          )}
+
           {/* Resumen */}
-          <div className="grid grid-cols-2 gap-3 md:gap-4">
+          <div className={`grid gap-3 md:gap-4 ${esAdmin ? 'grid-cols-2' : 'grid-cols-1'}`}>
             <div className="card p-4">
               <div className="text-sm text-gray-500 dark:text-gray-400">Trabajos en {nombrePeriodo(mes)}</div>
               <div className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">{visibles.length}</div>
             </div>
-            <div className="card p-4">
+            {/* Los totales de dinero los ve solo el administrador */}
+            {esAdmin && <div className="card p-4">
               <div className="text-sm text-gray-500 dark:text-gray-400">Total del período</div>
               <div className="text-2xl md:text-3xl font-bold text-primary-700 dark:text-primary-400">{importe(totalPeriodo)}</div>
-            </div>
+            </div>}
           </div>
 
           {/* Lista */}
@@ -400,12 +407,14 @@ const Auxilio = () => {
                           <td className="px-3 py-3 align-top">{t.cargadoPorNombre}</td>
                           {esAdmin && (
                             <td className="px-3 py-3 whitespace-nowrap text-right align-top">
+                              {!t.archivado && <>
                               <button onClick={() => abrirEditar(t)} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" title="Editar">
                                 <Pencil className="w-4 h-4" />
                               </button>
                               <button onClick={() => setABorrar(t)} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400" title="Eliminar">
                                 <Trash2 className="w-4 h-4" />
                               </button>
+                              </>}
                             </td>
                           )}
                         </tr>
@@ -441,7 +450,7 @@ const Auxilio = () => {
                     </div>
                     {t.observaciones && <div className="text-sm text-gray-600 dark:text-gray-400 break-words">{t.observaciones}</div>}
                     <div className="text-xs text-gray-500 dark:text-gray-400">Cargado por {t.cargadoPorNombre}</div>
-                    {esAdmin && (
+                    {esAdmin && !t.archivado && (
                       <div className="flex gap-2 pt-1">
                         <button onClick={() => abrirEditar(t)} className="btn btn-secondary flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
                           <Pencil className="w-4 h-4" /> Editar
@@ -458,6 +467,9 @@ const Auxilio = () => {
           )}
         </>
       )}
+
+      {pestana === 'gastos' && <Gastos esAdmin={esAdmin} ventana={ventana} showToast={showToast} />}
+      {pestana === 'reportes' && esAdmin && <Reportes ventana={ventana} />}
 
       {/* Choferes */}
       {pestana === 'choferes' && esAdmin && (
@@ -502,7 +514,7 @@ const Auxilio = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Etiqueta>Fecha</Etiqueta>
-              <input type="date" value={form.fecha} onChange={cambiar('fecha')} className="input" required />
+              <input type="date" value={form.fecha} min={`${ventana.primerMesActivo}-01`} onChange={cambiar('fecha')} className="input" required />
             </div>
             <div>
               <Etiqueta>Matrícula</Etiqueta>
@@ -583,6 +595,25 @@ const Auxilio = () => {
           <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
             <button type="button" onClick={() => setConfigAbierto(false)} className="btn btn-secondary">Cancelar</button>
             <button type="submit" className="btn btn-primary">Guardar</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Excel: pregunta de que mes */}
+      <Modal isOpen={excelAbierto} onClose={() => setExcelAbierto(false)} title={`Excel de ${tipo ? TITULOS_AUXILIO[tipo].toLowerCase() : ''}`} size="max-w-md">
+        <form onSubmit={generarExcel} className="space-y-4">
+          <div>
+            <Etiqueta>¿De qué mes querés generar el Excel?</Etiqueta>
+            <input type="month" value={mesExcel} max={ventana.mesActual} onChange={(e) => setMesExcel(e.target.value)} className="input" required />
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+              Podés elegir cualquier mes, también los archivados (más de 3 meses). Se descargan todos los trabajos de ese mes.
+            </p>
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+            <button type="button" onClick={() => setExcelAbierto(false)} className="btn btn-secondary">Cancelar</button>
+            <button type="submit" disabled={exportando || !mesExcel} className="btn btn-success flex items-center justify-center gap-2 disabled:opacity-50">
+              <Download className="w-4 h-4" /> {exportando ? 'Generando...' : 'Generar Excel'}
+            </button>
           </div>
         </form>
       </Modal>

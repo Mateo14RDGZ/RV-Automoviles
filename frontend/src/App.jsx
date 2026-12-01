@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import PrivateRoute from './components/PrivateRoute';
 import RoleBasedRedirect from './components/RoleBasedRedirect';
 import AdminOnlyRoute from './components/AdminOnlyRoute';
 import Layout from './components/Layout';
+import ChoferLayout from './components/ChoferLayout';
 import ThemeTransitionOverlay from './components/ThemeTransitionOverlay';
 import InstallPWABanner from './components/InstallPWABanner';
 import SplashScreen from './components/SplashScreen';
@@ -39,6 +40,12 @@ const marcarSplashVisto = () => {
   }
 };
 
+// Los choferes del camión usan un diseño sin menú lateral
+const LayoutSegunRol = () => {
+  const { user } = useAuth();
+  return user?.rol === 'chofer' ? <ChoferLayout /> : <Layout />;
+};
+
 function App() {
   const [showSplash, setShowSplash] = useState(() => !splashYaVisto());
 
@@ -63,7 +70,7 @@ function App() {
               <Route path="/login" element={<Login />} />
               
               <Route element={<PrivateRoute />}>
-                <Route element={<Layout />}>
+                <Route element={<LayoutSegunRol />}>
                   <Route path="/" element={<RoleBasedRedirect />} />
                   
                   {/* Rutas solo para admin */}
