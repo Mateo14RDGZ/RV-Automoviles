@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Truck, Fuel } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { auxilioService } from '../../services/apiServices';
+import { usePolling } from '../../utils/usePolling';
 import SelectorMes from './SelectorMes';
 import NuevoViaje from './NuevoViaje';
 import NuevoGasto from './NuevoGasto';
@@ -17,34 +18,42 @@ const ChoferInicio = () => {
   const [gastos, setGastos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
+  const [config, setConfig] = useState({ seguro: {}, particular: {} });
   const [viajeAbierto, setViajeAbierto] = useState(false);
   const [gastoAbierto, setGastoAbierto] = useState(false);
 
   useEffect(() => {
     auxilioService.yo().then((d) => {
       setNombre((d.nombre || '').split(' ')[0]);
+      auxilioService.config().then(setConfig).catch(() => {});
       if (d.mesActual && d.primerMesActivo) setVentana({ mesActual: d.mesActual, primerMesActivo: d.primerMesActivo });
     }).catch(() => {});
   }, []);
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    setErrorCarga('');
+  // silencioso: se actualiza la lista sin mostrar el cargando y sin vaciarla si falla (por ejemplo, sin señal)
+  const cargar = useCallback(async (silencioso = false) => {
+    if (!silencioso) { setCargando(true); setErrorCarga(''); }
     try {
       const rango = rangoDelMes(mes);
       const [v, g] = await Promise.all([auxilioService.trabajos(rango), auxilioService.gastos(rango)]);
       setViajes(v);
       setGastos(g);
+      setErrorCarga('');
     } catch (error) {
-      setViajes([]);
-      setGastos([]);
-      setErrorCarga(error.message || 'No se pudo cargar. Revisá tu conexión e intentá de nuevo.');
+      if (!silencioso) {
+        setViajes([]);
+        setGastos([]);
+        setErrorCarga(error.message || 'No se pudo cargar. Revisá tu conexión e intentá de nuevo.');
+      }
     } finally {
-      setCargando(false);
+      if (!silencioso) setCargando(false);
     }
   }, [mes]);
 
   useEffect(() => { cargar(); }, [cargar]);
+
+  // Si el administrador corrige o borra algo, se refleja en el celular del chofer en menos de 30 segundos
+  usePolling(() => cargar(true), 30000);
 
   return (
     <div className="space-y-5 md:space-y-6">
@@ -130,8 +139,8 @@ const ChoferInicio = () => {
         </>
       )}
 
-      <NuevoViaje isOpen={viajeAbierto} onClose={() => setViajeAbierto(false)} onGuardado={cargar} ventana={ventana} showToast={showToast} />
-      <NuevoGasto isOpen={gastoAbierto} onClose={() => setGastoAbierto(false)} onGuardado={cargar} ventana={ventana} showToast={showToast} />
+      <NuevoViaje isOpen={viajeAbierto} onClose={() => setViajeAbierto(false)} onGuardado={() => cargar()} ventana={ventana} showToast={showToast} config={config} />
+      <NuevoGasto isOpen={gastoAbierto} onClose={() => setGastoAbierto(false)} onGuardado={() => cargar()} ventana={ventana} showToast={showToast} />
     </div>
   );
 };

@@ -185,6 +185,7 @@ export const auxilioService = {
   crearTrabajo: async (data) => (await api.post('/auxilio/trabajos', data)).data,
   editarTrabajo: async (id, data) => (await api.put(`/auxilio/trabajos/${id}`, data)).data,
   borrarTrabajo: async (id) => (await api.delete(`/auxilio/trabajos/${id}`)).data,
+  sugerencias: async () => (await api.get('/auxilio/sugerencias')).data,
   gastos: async (params) => (await api.get('/auxilio/gastos', { params })).data,
   crearGasto: async (data) => (await api.post('/auxilio/gastos', data)).data,
   editarGasto: async (id, data) => (await api.put(`/auxilio/gastos/${id}`, data)).data,
@@ -196,5 +197,6 @@ export const auxilioService = {
   crearChofer: async (data) => (await api.post('/auxilio/choferes', data)).data,
   cambiarPasswordChofer: async (usuarioId, password) =>
     (await api.put(`/auxilio/choferes/${usuarioId}/password`, { password })).data,
-  borrarChofer: async (usuarioId) => (await api.delete(`/auxilio/choferes/${usuarioId}`)).data,
+  borrarChofer: async (usuarioId, conDatos = false) =>
+    (await api.delete(`/auxilio/choferes/${usuarioId}`, { params: conDatos ? { conDatos: 'true' } : {} })).data,
 };

@@ -43,10 +43,15 @@ export const nombrePeriodo = (mes) => {
 };
 
 // Arma el libro (sin descargarlo). `ExcelJS` se recibe para poder probarlo fuera del navegador.
-export const armarLibroAuxilio = (ExcelJS, { tipo, trabajos, config = {}, periodo = '' }) => {
+const nuevoLibro = (ExcelJS) => {
   const libro = new ExcelJS.Workbook();
   libro.creator = 'RV Automóviles';
   libro.created = new Date();
+  return libro;
+};
+
+// Agrega al libro la hoja con los trabajos de un tipo (seguros o particulares)
+const llenarHojaTrabajos = (libro, { tipo, trabajos, config = {}, periodo = '' }) => {
   const hoja = libro.addWorksheet(TITULOS_AUXILIO[tipo] || 'Auxilio', {
     views: [{ state: 'frozen', ySplit: 7, showGridLines: false }],
     pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 }
@@ -151,8 +156,211 @@ export const armarLibroAuxilio = (ExcelJS, { tipo, trabajos, config = {}, period
     celda.alignment = { horizontal: 'right' };
   });
   hoja.getRow(filaTotales).height = 22;
+};
 
+export const armarLibroAuxilio = (ExcelJS, args) => {
+  const libro = nuevoLibro(ExcelJS);
+  llenarHojaTrabajos(libro, args);
   return libro;
+};
+
+const CATEGORIAS = {
+  gasoil: 'Gasoil', mantenimiento: 'Mantenimiento y reparaciones', neumaticos: 'Neumáticos', peajes: 'Peajes', otros: 'Otros'
+};
+const redondear = (v) => Math.round((Number(v) || 0) * 100) / 100;
+const relleno = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+
+// Agrega la hoja de gastos
+const llenarHojaGastos = (libro, { gastos, periodo = '' }) => {
+  const hoja = libro.addWorksheet('Gastos', {
+    views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 }
+  });
+  const columnas = [['FECHA', 13], ['CATEGORÍA', 30], ['DETALLE', 40], ['LITROS', 11], ['MONTO', 15], ['CARGADO POR', 22]];
+  columnas.forEach(([, ancho], i) => { hoja.getColumn(i + 1).width = ancho; });
+  hoja.mergeCells(1, 1, 1, columnas.length);
+  hoja.getCell(1, 1).value = 'Servicio de auxilio - Gastos';
+  hoja.getCell(1, 1).font = { bold: true, size: 16, color: { argb: AZUL } };
+  hoja.getRow(1).height = 26;
+  hoja.mergeCells(2, 1, 2, columnas.length);
+  hoja.getCell(2, 1).value = periodo ? `Período: ${periodo}` : '';
+  hoja.getCell(2, 1).font = { size: 11, color: { argb: 'FF4B5563' } };
+  columnas.forEach(([titulo], i) => {
+    const celda = hoja.getCell(4, i + 1);
+    celda.value = titulo;
+    celda.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    celda.fill = relleno(AZUL);
+    celda.alignment = { horizontal: 'center', vertical: 'middle' };
+    celda.border = BORDES;
+  });
+  hoja.getRow(4).height = 22;
+  const ordenados = [...gastos].sort((a, b) => (a.fecha === b.fecha ? a.id - b.id : a.fecha < b.fecha ? -1 : 1));
+  ordenados.forEach((g, i) => {
+    const fila = 5 + i;
+    const valores = [fechaCorta(g.fecha), CATEGORIAS[g.categoria] || g.categoria, g.descripcion || '', numero(g.litros), numero(g.monto), g.cargadoPorNombre || ''];
+    valores.forEach((valor, j) => {
+      const celda = hoja.getCell(fila, j + 1);
+      celda.value = valor;
+      celda.border = BORDES;
+      celda.alignment = { vertical: 'middle', horizontal: j === 0 ? 'center' : j === 3 || j === 4 ? 'right' : 'left', wrapText: j === 2 };
+      if (j === 3 || j === 4) celda.numFmt = FORMATO_IMPORTE;
+      if (i % 2 === 1) celda.fill = relleno(GRIS);
+    });
+  });
+  const filaTotal = 5 + ordenados.length;
+  for (let col = 1; col <= columnas.length; col += 1) {
+    const celda = hoja.getCell(filaTotal, col);
+    celda.fill = relleno(AZUL_CLARO);
+    celda.border = BORDES;
+    celda.font = { bold: true, color: { argb: AZUL } };
+  }
+  hoja.getCell(filaTotal, 1).value = `TOTALES (${ordenados.length} ${ordenados.length === 1 ? 'gasto' : 'gastos'})`;
+  hoja.mergeCells(filaTotal, 1, filaTotal, 3);
+  [[4, 'litros'], [5, 'monto']].forEach(([col, campo]) => {
+    const letra = String.fromCharCode(64 + col);
+    const suma = redondear(ordenados.reduce((acc, g) => acc + (numero(g[campo]) || 0), 0));
+    const celda = hoja.getCell(filaTotal, col);
+    celda.value = ordenados.length ? { formula: `SUM(${letra}5:${letra}${filaTotal - 1})`, result: suma } : 0;
+    celda.numFmt = FORMATO_IMPORTE;
+    celda.alignment = { horizontal: 'right' };
+  });
+  hoja.getRow(filaTotal).height = 22;
+};
+
+// Agrega la hoja de resumen general con los numeros del reporte
+const llenarHojaResumen = (libro, { resumen, periodo = '' }) => {
+  const hoja = libro.addWorksheet('Resumen', { views: [{ showGridLines: false }], pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+  [38, 18, 18, 18].forEach((ancho, i) => { hoja.getColumn(i + 1).width = ancho; });
+  hoja.mergeCells(1, 1, 1, 4);
+  hoja.getCell(1, 1).value = 'Servicio de auxilio - Resumen general';
+  hoja.getCell(1, 1).font = { bold: true, size: 16, color: { argb: AZUL } };
+  hoja.getRow(1).height = 26;
+  hoja.mergeCells(2, 1, 2, 4);
+  hoja.getCell(2, 1).value = periodo ? `Período: ${periodo}` : '';
+  hoja.getCell(2, 1).font = { size: 11, color: { argb: 'FF4B5563' } };
+
+  let f = 4;
+  const seccion = (titulo) => {
+    hoja.mergeCells(f, 1, f, 4);
+    const c = hoja.getCell(f, 1);
+    c.value = titulo;
+    c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = relleno(AZUL);
+    hoja.getRow(f).height = 20;
+    f += 1;
+  };
+  const cabecera = (titulos) => {
+    titulos.forEach((t, i) => {
+      const c = hoja.getCell(f, i + 1);
+      c.value = t;
+      c.font = { bold: true, color: { argb: AZUL } };
+      c.fill = relleno(AZUL_CLARO);
+      c.border = BORDES;
+      c.alignment = { horizontal: i === 0 ? 'left' : 'right' };
+    });
+    f += 1;
+  };
+  // formatos: 'i' importe, 'n' entero, 'p' porcentaje, 't' texto
+  const fila = (valores, formatos, fuerte = false) => {
+    valores.forEach((v, i) => {
+      const c = hoja.getCell(f, i + 1);
+      c.value = v;
+      c.border = BORDES;
+      c.alignment = { horizontal: i === 0 ? 'left' : 'right' };
+      if (formatos[i] === 'i') c.numFmt = FORMATO_IMPORTE;
+      if (formatos[i] === 'n') c.numFmt = '#,##0';
+      if (formatos[i] === 'p') c.numFmt = '0%';
+      if (fuerte) c.font = { bold: true };
+    });
+    f += 1;
+    return f - 1;
+  };
+  const ratio = (a, b) => (b > 0 ? a / b : 0);
+
+  seccion('RESULTADO');
+  const filaGanado = fila(['Ganado en viajes', redondear(resumen.ingresos.total)], ['t', 'i']);
+  const filaGastado = fila(['Gastado', redondear(resumen.gastos.total)], ['t', 'i']);
+  fila(['Resultado (ganancia o pérdida)', { formula: `B${filaGanado}-B${filaGastado}`, result: redondear(resumen.balance) }], ['t', 'i'], true);
+  f += 1;
+
+  seccion('LO GANADO, POR TIPO DE VIAJE');
+  cabecera(['Tipo', 'Viajes', 'Total']);
+  const i1 = fila(['Seguros', resumen.porTipo.seguro.cantidad, redondear(resumen.porTipo.seguro.total)], ['t', 'n', 'i']);
+  const i2 = fila(['Particulares', resumen.porTipo.particular.cantidad, redondear(resumen.porTipo.particular.total)], ['t', 'n', 'i']);
+  fila(['Total', { formula: `SUM(B${i1}:B${i2})`, result: resumen.ingresos.cantidad }, { formula: `SUM(C${i1}:C${i2})`, result: redondear(resumen.ingresos.total) }], ['t', 'n', 'i'], true);
+  f += 1;
+
+  seccion('DETALLE DE LO GANADO');
+  fila(['Movidas', redondear(resumen.ingresos.movida)], ['t', 'i']);
+  fila(['Km extras', redondear(resumen.ingresos.kmExtras)], ['t', 'i']);
+  fila(['Otros', redondear(resumen.ingresos.otros)], ['t', 'i']);
+  fila(['Viajes con peajes', resumen.ingresos.conPeajes], ['t', 'n']);
+  f += 1;
+
+  seccion('GASOIL');
+  fila(['Total gastado', redondear(resumen.gastos.gasoil.total)], ['t', 'i']);
+  fila(['Litros cargados', redondear(resumen.gastos.gasoil.litros)], ['t', 'i']);
+  fila(['Precio promedio por litro', resumen.gastos.gasoil.precioPorLitro === null ? '-' : redondear(resumen.gastos.gasoil.precioPorLitro)], ['t', 'i']);
+  fila(['Parte de los gastos', ratio(resumen.gastos.gasoil.total, resumen.gastos.total)], ['t', 'p']);
+  fila(['Parte de lo ganado', ratio(resumen.gastos.gasoil.total, resumen.ingresos.total)], ['t', 'p']);
+  f += 1;
+
+  seccion('GASTOS POR CATEGORÍA');
+  cabecera(['Categoría', 'Gastos', 'Total', '% de los gastos']);
+  if (resumen.gastos.porCategoria.length === 0) {
+    fila(['Sin gastos en el período', '', '', ''], ['t', 't', 't', 't']);
+  } else {
+    const c1 = f;
+    resumen.gastos.porCategoria.forEach((c) => fila([CATEGORIAS[c.categoria] || c.categoria, c.cantidad, redondear(c.total), ratio(c.total, resumen.gastos.total)], ['t', 'n', 'i', 'p']));
+    const c2 = f - 1;
+    fila(['Total', { formula: `SUM(B${c1}:B${c2})`, result: resumen.gastos.cantidad }, { formula: `SUM(C${c1}:C${c2})`, result: redondear(resumen.gastos.total) }, ''], ['t', 'n', 'i', 't'], true);
+  }
+  f += 1;
+
+  if (resumen.porMes.length > 1) {
+    seccion('MES A MES');
+    cabecera(['Mes', 'Ganado', 'Gastado', 'Resultado']);
+    resumen.porMes.forEach((m) => {
+      const fm = f;
+      fila([nombrePeriodo(m.mes), redondear(m.ingresos), redondear(m.gastos), { formula: `B${fm}-C${fm}`, result: redondear(m.balance) }], ['t', 'i', 'i', 'i']);
+    });
+    f += 1;
+  }
+
+  if (resumen.porChofer.length > 0) {
+    seccion('POR QUIÉN SE CARGÓ');
+    cabecera(['Nombre', 'Viajes', 'Total']);
+    resumen.porChofer.forEach((c) => fila([c.nombre, c.cantidad, redondear(c.total)], ['t', 'n', 'i']));
+  }
+};
+
+// Libro con todo junto: resumen, seguros, particulares y gastos
+export const armarLibroCompleto = (ExcelJS, { trabajos, gastos, resumen, config = {}, periodo = '' }) => {
+  const libro = nuevoLibro(ExcelJS);
+  llenarHojaResumen(libro, { resumen, periodo });
+  ['seguro', 'particular'].forEach((tipo) => {
+    llenarHojaTrabajos(libro, { tipo, trabajos: trabajos.filter((t) => t.tipo === tipo), config: config[tipo] || {}, periodo });
+  });
+  llenarHojaGastos(libro, { gastos, periodo });
+  return libro;
+};
+
+// Genera el Excel completo y lo descarga. `sufijo` identifica el periodo en el nombre del archivo.
+export const descargarExcelCompleto = async ({ trabajos, gastos, resumen, config, periodo, sufijo }) => {
+  const ExcelJS = (await import('exceljs')).default;
+  const libro = armarLibroCompleto(ExcelJS, { trabajos, gastos, resumen, config, periodo });
+  const buffer = await libro.xlsx.writeBuffer();
+  const nombre = `RV_Auxilio_Completo_${sufijo}.xlsx`;
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  document.body.removeChild(enlace);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return nombre;
 };
 
 // Genera el Excel y lo descarga. Devuelve el nombre del archivo.

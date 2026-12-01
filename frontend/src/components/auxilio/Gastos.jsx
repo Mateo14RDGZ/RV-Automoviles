@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Plus, Pencil, Trash2, Fuel } from 'lucide-react';
+import { Pencil, Trash2, Fuel } from 'lucide-react';
 import { auxilioService } from '../../services/apiServices';
 import Modal from '../Modal';
 import ConfirmDialog from '../ConfirmDialog';
 import SelectorMes from './SelectorMes';
 import {
-  hoy, rangoDelMes, fechaCorta, importe, CATEGORIAS_GASTO, textoCategoria, nombrePeriodo
+  hoy, rangoDelMes, fechaCorta, importe, categoriasParaEditar, textoCategoria, nombrePeriodo
 } from '../../utils/auxilioFormato';
 
 const FORM_VACIO = () => ({ fecha: hoy(), categoria: 'gasoil', monto: '', litros: '', descripcion: '' });
@@ -49,12 +49,6 @@ const Gastos = ({ esAdmin, ventana, showToast }) => {
     };
   }, [gastos]);
 
-  const abrirNuevo = () => {
-    setEditando(null);
-    setForm(FORM_VACIO());
-    setFormAbierto(true);
-  };
-
   const abrirEditar = (g) => {
     setEditando(g);
     setForm({ fecha: g.fecha, categoria: g.categoria, monto: g.monto ?? '', litros: g.litros ?? '', descripcion: g.descripcion || '' });
@@ -94,22 +88,18 @@ const Gastos = ({ esAdmin, ventana, showToast }) => {
   };
 
   const archivado = mes < ventana.primerMesActivo;
-  const puedeEditar = esAdmin && !archivado;
+  const puedeEditar = esAdmin; // el administrador puede corregir y borrar todo, también lo archivado
 
   return (
     <div className="space-y-4 md:space-y-6">
       <div className="card p-4 md:p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
           <SelectorMes mes={mes} onChange={setMes} ventana={ventana} esAdmin={esAdmin} />
-          {!archivado && (
-            <button onClick={abrirNuevo} className="btn btn-primary flex items-center justify-center gap-2 py-3 md:py-2">
-              <Plus className="w-5 h-5" /> Nuevo gasto
-            </button>
-          )}
+          {/* Los gastos nuevos se cargan con el botón "Nuevo gasto" de arriba; acá solo se corrigen */}
         </div>
         {archivado && (
           <div className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3">
-            Mes archivado: solo se puede consultar.
+            Mes archivado (más de 3 meses). Como administrador podés corregir o eliminar lo que haga falta.
           </div>
         )}
       </div>
@@ -209,12 +199,12 @@ const Gastos = ({ esAdmin, ventana, showToast }) => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Etiqueta>Fecha</Etiqueta>
-              <input type="date" value={form.fecha} min={`${ventana.primerMesActivo}-01`} onChange={cambiar('fecha')} className="input" required />
+              <input type="date" value={form.fecha} min={esAdmin ? undefined : `${ventana.primerMesActivo}-01`} onChange={cambiar('fecha')} className="input" required />
             </div>
             <div>
               <Etiqueta>Categoría</Etiqueta>
               <select value={form.categoria} onChange={cambiar('categoria')} className="input">
-                {CATEGORIAS_GASTO.map((c) => <option key={c.id} value={c.id}>{c.texto}</option>)}
+                {categoriasParaEditar(form.categoria).map((c) => <option key={c.id} value={c.id}>{c.texto}</option>)}
               </select>
             </div>
             <div>

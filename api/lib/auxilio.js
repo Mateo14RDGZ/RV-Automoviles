@@ -85,7 +85,8 @@ const prepararTrabajo = (body, { exigirTipo }) => {
   return { datos };
 };
 
-const MENSAJE_ARCHIVADO = 'Ese mes ya está archivado (pasaron más de 3 meses) y no se puede modificar';
+// Los choferes no cargan en meses archivados; el administrador puede corregir y borrar todo.
+const MENSAJE_ARCHIVADO = 'Ese mes ya está archivado (pasaron más de 3 meses): no se puede cargar ahí';
 
 const mostrarTrabajo = (trabajo) => {
   const fecha = trabajo.fecha.toISOString().slice(0, 10);
@@ -181,6 +182,36 @@ const crearRouterAuxilio = (prisma) => {
     }
   });
 
+  // ---------- Sugerencias para cargar mas rapido ----------
+  // Vehiculos y lugares de los ultimos viajes (el chofer solo ve los suyos; el administrador, todos)
+  router.get('/sugerencias', async (req, res) => {
+    try {
+      const where = req.user.rol === 'chofer' ? { cargadoPorId: req.user.id } : {};
+      const recientes = await prisma.trabajoAuxilio.findMany({
+        where,
+        orderBy: { id: 'desc' },
+        take: 400,
+        select: { matricula: true, marca: true, origen: true, destino: true }
+      });
+      const vehiculos = new Map();
+      const lugares = new Map();
+      const marcas = new Map();
+      recientes.forEach((t) => {
+        if (!vehiculos.has(t.matricula)) vehiculos.set(t.matricula, t.marca); // el primero es el mas reciente
+        marcas.set(t.marca, (marcas.get(t.marca) || 0) + 1);
+        [t.origen, t.destino].filter(Boolean).forEach((l) => lugares.set(l, (lugares.get(l) || 0) + 1));
+      });
+      const masUsados = (mapa, limite) => [...mapa.entries()].sort((a, b) => b[1] - a[1]).slice(0, limite).map(([nombre]) => nombre);
+      res.json({
+        vehiculos: [...vehiculos.entries()].slice(0, 150).map(([matricula, marca]) => ({ matricula, marca })),
+        marcas: masUsados(marcas, 60),
+        lugares: masUsados(lugares, 60)
+      });
+    } catch (error) {
+      fallo(res, error, 'Error al obtener las sugerencias');
+    }
+  });
+
   // ---------- Trabajos ----------
   router.get('/trabajos', async (req, res) => {
     try {
@@ -229,7 +260,7 @@ const crearRouterAuxilio = (prisma) => {
     try {
       const { error, datos } = prepararTrabajo(req.body || {}, { exigirTipo: true });
       if (error) return res.status(400).json({ error });
-      if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
+      if (req.user.rol === 'chofer' && estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
       if (req.user.rol === 'chofer' && datos.total <= 0) {
         return res.status(400).json({ error: 'Ingresá cuánto cobraste (movida, km extras u otros)' });
       }
@@ -248,10 +279,8 @@ const crearRouterAuxilio = (prisma) => {
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.trabajoAuxilio.findUnique({ where: { id } });
       if (!actual) return res.status(404).json({ error: 'Trabajo no encontrado' });
-      if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
       const { error, datos } = prepararTrabajo(req.body || {}, { exigirTipo: false });
       if (error) return res.status(400).json({ error });
-      if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
       const trabajo = await prisma.trabajoAuxilio.update({ where: { id }, data: datos });
       res.json(mostrarTrabajo(trabajo));
     } catch (error) {
@@ -265,7 +294,6 @@ const crearRouterAuxilio = (prisma) => {
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.trabajoAuxilio.findUnique({ where: { id } });
       if (!actual) return res.status(404).json({ error: 'Trabajo no encontrado' });
-      if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
       await prisma.trabajoAuxilio.deleteMany({ where: { id } });
       res.json({ mensaje: 'Trabajo eliminado' });
     } catch (error) {
@@ -313,7 +341,7 @@ const crearRouterAuxilio = (prisma) => {
     try {
       const { error, datos } = prepararGasto(req.body || {});
       if (error) return res.status(400).json({ error });
-      if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
+      if (req.user.rol === 'chofer' && estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
       const gasto = await prisma.gastoAuxilio.create({
         data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: await nombreDe(req.user) }
       });
@@ -329,10 +357,8 @@ const crearRouterAuxilio = (prisma) => {
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.gastoAuxilio.findUnique({ where: { id } });
       if (!actual) return res.status(404).json({ error: 'Gasto no encontrado' });
-      if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
       const { error, datos } = prepararGasto(req.body || {});
       if (error) return res.status(400).json({ error });
-      if (estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
       res.json(mostrarGasto(await prisma.gastoAuxilio.update({ where: { id }, data: datos })));
     } catch (error) {
       fallo(res, error, 'Error al actualizar el gasto');
@@ -345,7 +371,6 @@ const crearRouterAuxilio = (prisma) => {
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.gastoAuxilio.findUnique({ where: { id } });
       if (!actual) return res.status(404).json({ error: 'Gasto no encontrado' });
-      if (estaArchivado(actual.fecha.toISOString())) return res.status(409).json({ error: MENSAJE_ARCHIVADO });
       await prisma.gastoAuxilio.deleteMany({ where: { id } });
       res.json({ mensaje: 'Gasto eliminado' });
     } catch (error) {
@@ -490,6 +515,14 @@ const crearRouterAuxilio = (prisma) => {
       const resultado = await prisma.usuario.deleteMany({ where: { id, rol: 'chofer' } });
       if (resultado.count === 0) return res.status(404).json({ error: 'Chofer no encontrado' });
       await prisma.choferAuxilio.deleteMany({ where: { usuarioId: id } });
+      // Con ?conDatos=true se borra también todo lo que cargó (viajes y gastos); si no, se conserva
+      if (req.query.conDatos === 'true') {
+        const [viajes, gastos] = await Promise.all([
+          prisma.trabajoAuxilio.deleteMany({ where: { cargadoPorId: id } }),
+          prisma.gastoAuxilio.deleteMany({ where: { cargadoPorId: id } })
+        ]);
+        return res.json({ mensaje: 'Chofer eliminado junto con todo lo que cargó', viajes: viajes.count, gastos: gastos.count });
+      }
       res.json({ mensaje: 'Chofer eliminado. Sus trabajos cargados se conservan.' });
     } catch (error) {
       fallo(res, error, 'Error al eliminar el chofer');

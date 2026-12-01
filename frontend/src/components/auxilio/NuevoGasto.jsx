@@ -8,12 +8,11 @@ const DETALLE = {
   gasoil: 'Combustible del camión',
   mantenimiento: 'Arreglos, aceite, service',
   neumaticos: 'Cubiertas',
-  peajes: 'Pago de peajes',
-  otros: 'Cualquier otro gasto'
+  otros: 'Cualquier otro gasto (los peajes se anotan en cada viaje)'
 };
 
 // Asistente para cargar un gasto: primero que gastó, después cuánto.
-const NuevoGasto = ({ isOpen, onClose, onGuardado, ventana, showToast }) => {
+const NuevoGasto = ({ isOpen, onClose, onGuardado, ventana, showToast, esAdmin = false }) => {
   const [paso, setPaso] = useState(0);
   const [d, setD] = useState({ categoria: '', monto: '', litros: '', descripcion: '', fecha: hoy() });
   const [error, setError] = useState('');
@@ -80,7 +79,7 @@ const NuevoGasto = ({ isOpen, onClose, onGuardado, ventana, showToast }) => {
           <div className="flex justify-between items-center gap-4 rounded-xl border border-gray-200 dark:border-gray-700 px-4 py-3 text-lg">
             <span className="text-gray-600 dark:text-gray-400">Fecha</span>
             {cambiandoFecha ? (
-              <input type="date" value={d.fecha} min={`${ventana.primerMesActivo}-01`} max={hoy()} onChange={poner('fecha')} className="input text-lg w-44" />
+              <input type="date" value={d.fecha} min={esAdmin ? undefined : `${ventana.primerMesActivo}-01`} max={hoy()} onChange={poner('fecha')} className="input text-lg w-44" />
             ) : (
               <span className="font-semibold text-gray-900 dark:text-white">
                 {d.fecha === hoy() ? 'Hoy' : fechaCorta(d.fecha)}{' '}

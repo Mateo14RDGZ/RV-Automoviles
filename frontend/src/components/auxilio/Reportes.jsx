@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { TrendingUp, TrendingDown, Wallet, Fuel } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, Fuel, FileSpreadsheet } from 'lucide-react';
 import { auxilioService } from '../../services/apiServices';
 import SelectorMes from './SelectorMes';
+import { descargarExcelCompleto } from '../../utils/auxilioExcel';
 import {
   rangoDelMes, rangoEntreMeses, importe, porcentaje, textoCategoria, nombrePeriodo
 } from '../../utils/auxilioFormato';
@@ -32,12 +33,13 @@ const Fila = ({ etiqueta, valor, fuerte }) => (
   </div>
 );
 
-const Reportes = ({ ventana }) => {
+const Reportes = ({ ventana, showToast }) => {
   const [modo, setModo] = useState('mes');
   const [mes, setMes] = useState(ventana.mesActual);
   const [datos, setDatos] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
+  const [exportando, setExportando] = useState(false);
 
   const rango = useCallback(() => {
     if (modo === 'tres') return rangoEntreMeses(ventana.primerMesActivo, ventana.mesActual);
@@ -71,6 +73,28 @@ const Reportes = ({ ventana }) => {
         ? `año ${mes.slice(0, 4)}`
         : nombrePeriodo(mes);
 
+  // Excel con todo junto del periodo elegido: resumen, seguros, particulares y gastos
+  const descargarCompleto = async () => {
+    setExportando(true);
+    try {
+      const r = rango();
+      const [trabajos, gastos, config, resumen] = await Promise.all([
+        auxilioService.trabajos(r), auxilioService.gastos(r), auxilioService.config(), auxilioService.reportes(r)
+      ]);
+      if (trabajos.length === 0 && gastos.length === 0) {
+        showToast?.('No hay viajes ni gastos en este período', 'error');
+        return;
+      }
+      const sufijo = modo === 'tres' ? `${ventana.primerMesActivo}_a_${ventana.mesActual}` : modo === 'anio' ? mes.slice(0, 4) : mes;
+      const nombre = await descargarExcelCompleto({ trabajos, gastos, resumen, config, periodo: titulo, sufijo });
+      showToast?.(`Excel descargado: ${nombre}`, 'success');
+    } catch (error) {
+      showToast?.('No se pudo generar el Excel', 'error');
+    } finally {
+      setExportando(false);
+    }
+  };
+
   const sinDatos = datos && datos.ingresos.cantidad === 0 && datos.gastos.cantidad === 0;
   const maxGasto = datos ? Math.max(0, ...datos.gastos.porCategoria.map((c) => c.total)) : 0;
   const maxMes = datos ? Math.max(0, ...datos.porMes.flatMap((m) => [m.ingresos, m.gastos])) : 0;
@@ -96,7 +120,17 @@ const Reportes = ({ ventana }) => {
             </select>
           </div>
         )}
-        <p className="text-sm text-gray-600 dark:text-gray-400">Reporte de {titulo}</p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <p className="text-sm text-gray-600 dark:text-gray-400">Reporte de {titulo}</p>
+          <button
+            onClick={descargarCompleto}
+            disabled={exportando || cargando}
+            className="btn btn-success flex items-center justify-center gap-2 disabled:opacity-50"
+            title="Resumen, viajes de seguros y particulares, y gastos del período elegido, en un solo archivo"
+          >
+            <FileSpreadsheet className="w-4 h-4" /> {exportando ? 'Generando...' : 'Descargar Excel completo'}
+          </button>
+        </div>
       </div>
 
       {errorCarga ? (

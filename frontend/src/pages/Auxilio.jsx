@@ -10,6 +10,8 @@ import SelectorMes from '../components/auxilio/SelectorMes';
 import Gastos from '../components/auxilio/Gastos';
 import Reportes from '../components/auxilio/Reportes';
 import ChoferInicio from '../components/auxilio/ChoferInicio';
+import NuevoViaje from '../components/auxilio/NuevoViaje';
+import NuevoGasto from '../components/auxilio/NuevoGasto';
 import {
   hoy, mesActualLocal, restarMeses, rangoDelMes, fechaCorta, importe, aNumero, nombrePeriodo
 } from '../utils/auxilioFormato';
@@ -28,7 +30,11 @@ const AuxilioAdmin = () => {
   const { showToast } = useToast();
   const esAdmin = user?.rol === 'admin';
 
-  const [pestana, setPestana] = useState('seguro'); // seguro | particular | gastos | reportes | choferes
+  // El administrador arranca en el resumen del mes; es lo primero que se quiere ver
+  const [pestana, setPestana] = useState('reportes'); // reportes | seguro | particular | gastos | choferes
+  const [viajeAbierto, setViajeAbierto] = useState(false);
+  const [gastoAbierto, setGastoAbierto] = useState(false);
+  const [refrescar, setRefrescar] = useState(0);
   const [ventana, setVentana] = useState(() => ({ mesActual: mesActualLocal(), primerMesActivo: restarMeses(mesActualLocal(), 2) }));
   const [mes, setMes] = useState(mesActualLocal());
   const [excelAbierto, setExcelAbierto] = useState(false);
@@ -113,12 +119,6 @@ const AuxilioAdmin = () => {
   const totalPeriodo = useMemo(() => visibles.reduce((suma, t) => suma + (Number(t.total) || 0), 0), [visibles]);
 
   const totalForm = aNumero(form.movida) + aNumero(form.kmExtras) + aNumero(form.otros);
-
-  const abrirNuevo = () => {
-    setEditando(null);
-    setForm(FORM_VACIO());
-    setFormAbierto(true);
-  };
 
   const abrirEditar = (t) => {
     setEditando(t);
@@ -235,10 +235,11 @@ const AuxilioAdmin = () => {
     }
   };
 
-  const borrarChofer = async () => {
+  const borrarChofer = async (conDatos) => {
     try {
-      await auxilioService.borrarChofer(choferABorrar.usuarioId);
-      showToast('Chofer eliminado', 'success');
+      await auxilioService.borrarChofer(choferABorrar.usuarioId, conDatos);
+      showToast(conDatos ? 'Chofer eliminado junto con lo que cargó' : 'Chofer eliminado', 'success');
+      if (conDatos) await cargarTrabajos();
       await cargarChoferes();
     } catch (error) {
       showToast(error.message || 'No se pudo eliminar el chofer', 'error');
@@ -247,10 +248,11 @@ const AuxilioAdmin = () => {
 
   const cfg = (tipo && config[tipo]) || {};
   const pestanas = [
+    ...(esAdmin ? [{ id: 'reportes', texto: 'Reportes' }] : []),
     { id: 'seguro', texto: 'Seguros' },
     { id: 'particular', texto: 'Particulares' },
     { id: 'gastos', texto: 'Gastos' },
-    ...(esAdmin ? [{ id: 'reportes', texto: 'Reportes' }, { id: 'choferes', texto: 'Choferes' }] : [])
+    ...(esAdmin ? [{ id: 'choferes', texto: 'Choferes' }] : [])
   ];
 
   return (
@@ -265,11 +267,15 @@ const AuxilioAdmin = () => {
             {esAdmin ? 'Trabajos del camión de auxilio' : `Hola${nombreUsuario ? `, ${nombreUsuario}` : ''}. Cargá acá los trabajos del camión.`}
           </p>
         </div>
-        {tipo && !archivado && (
-          <button onClick={abrirNuevo} className="btn btn-primary flex items-center justify-center gap-2 w-full md:w-auto py-3 md:py-2">
-            <Plus className="w-5 h-5" />
-            <span className="text-base md:text-base">Nuevo trabajo</span>
-          </button>
+        {pestana !== 'choferes' && (
+          <div className="grid grid-cols-2 gap-3 w-full md:w-auto">
+            <button onClick={() => setViajeAbierto(true)} className="btn btn-primary flex items-center justify-center gap-2 py-3 text-base font-bold">
+              <Plus className="w-5 h-5" /> Nuevo viaje
+            </button>
+            <button onClick={() => setGastoAbierto(true)} className="btn btn-secondary flex items-center justify-center gap-2 py-3 text-base font-bold">
+              <Plus className="w-5 h-5" /> Nuevo gasto
+            </button>
+          </div>
         )}
         {pestana === 'choferes' && (
           <button onClick={() => setChoferNuevoAbierto(true)} className="btn btn-primary flex items-center justify-center gap-2 w-full md:w-auto py-3 md:py-2">
@@ -347,7 +353,7 @@ const AuxilioAdmin = () => {
 
           {archivado && (
             <div className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3">
-              Mes archivado (pasaron más de 3 meses): solo se puede consultar y descargar en Excel.
+              Mes archivado (pasaron más de 3 meses). Como administrador podés corregir o eliminar lo que haga falta.
             </div>
           )}
 
@@ -408,14 +414,12 @@ const AuxilioAdmin = () => {
                           <td className="px-3 py-3 align-top">{t.cargadoPorNombre}</td>
                           {esAdmin && (
                             <td className="px-3 py-3 whitespace-nowrap text-right align-top">
-                              {!t.archivado && <>
                               <button onClick={() => abrirEditar(t)} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" title="Editar">
                                 <Pencil className="w-4 h-4" />
                               </button>
                               <button onClick={() => setABorrar(t)} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400" title="Eliminar">
                                 <Trash2 className="w-4 h-4" />
                               </button>
-                              </>}
                             </td>
                           )}
                         </tr>
@@ -451,7 +455,7 @@ const AuxilioAdmin = () => {
                     </div>
                     {t.observaciones && <div className="text-sm text-gray-600 dark:text-gray-400 break-words">{t.observaciones}</div>}
                     <div className="text-xs text-gray-500 dark:text-gray-400">Cargado por {t.cargadoPorNombre}</div>
-                    {esAdmin && !t.archivado && (
+                    {esAdmin && (
                       <div className="flex gap-2 pt-1">
                         <button onClick={() => abrirEditar(t)} className="btn btn-secondary flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
                           <Pencil className="w-4 h-4" /> Editar
@@ -469,8 +473,26 @@ const AuxilioAdmin = () => {
         </>
       )}
 
-      {pestana === 'gastos' && <Gastos esAdmin={esAdmin} ventana={ventana} showToast={showToast} />}
-      {pestana === 'reportes' && esAdmin && <Reportes ventana={ventana} />}
+      {pestana === 'gastos' && <Gastos key={refrescar} esAdmin={esAdmin} ventana={ventana} showToast={showToast} />}
+      {pestana === 'reportes' && esAdmin && <Reportes key={refrescar} ventana={ventana} showToast={showToast} />}
+
+      <NuevoViaje
+        isOpen={viajeAbierto}
+        onClose={() => setViajeAbierto(false)}
+        onGuardado={() => { cargarTrabajos(); setRefrescar((r) => r + 1); }}
+        ventana={ventana}
+        showToast={showToast}
+        config={config}
+        esAdmin={esAdmin}
+      />
+      <NuevoGasto
+        isOpen={gastoAbierto}
+        onClose={() => setGastoAbierto(false)}
+        onGuardado={() => setRefrescar((r) => r + 1)}
+        ventana={ventana}
+        showToast={showToast}
+        esAdmin={esAdmin}
+      />
 
       {/* Choferes */}
       {pestana === 'choferes' && esAdmin && (
@@ -515,7 +537,7 @@ const AuxilioAdmin = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Etiqueta>Fecha</Etiqueta>
-              <input type="date" value={form.fecha} min={`${ventana.primerMesActivo}-01`} onChange={cambiar('fecha')} className="input" required />
+              <input type="date" value={form.fecha} min={esAdmin ? undefined : `${ventana.primerMesActivo}-01`} onChange={cambiar('fecha')} className="input" required />
             </div>
             <div>
               <Etiqueta>Matrícula</Etiqueta>
@@ -664,14 +686,30 @@ const AuxilioAdmin = () => {
         message={aBorrar ? `Se va a eliminar el trabajo de ${aBorrar.matricula} del ${fechaCorta(aBorrar.fecha)}. Esta acción no se puede deshacer.` : ''}
         confirmText="Eliminar"
       />
-      <ConfirmDialog
-        isOpen={!!choferABorrar}
-        onClose={() => setChoferABorrar(null)}
-        onConfirm={borrarChofer}
-        title="Eliminar chofer"
-        message={choferABorrar ? `${choferABorrar.nombre} ya no va a poder entrar. Los trabajos que cargó se conservan con su nombre.` : ''}
-        confirmText="Eliminar"
-      />
+      <Modal isOpen={!!choferABorrar} onClose={() => setChoferABorrar(null)} title="Eliminar chofer" size="max-w-lg">
+        {choferABorrar && (
+          <div className="space-y-4">
+            <p className="text-gray-700 dark:text-gray-300">
+              {choferABorrar.nombre} ya no va a poder entrar. ¿Qué hacemos con los viajes y gastos que cargó?
+            </p>
+            <button
+              onClick={() => { borrarChofer(false); setChoferABorrar(null); }}
+              className="w-full text-left rounded-lg border-2 border-gray-300 dark:border-gray-600 px-4 py-3 hover:border-primary-400"
+            >
+              <div className="font-bold text-gray-900 dark:text-white">Eliminar solo al chofer</div>
+              <div className="text-sm text-gray-600 dark:text-gray-400">Sus viajes y gastos se conservan, con su nombre.</div>
+            </button>
+            <button
+              onClick={() => { borrarChofer(true); setChoferABorrar(null); }}
+              className="w-full text-left rounded-lg border-2 border-red-300 dark:border-red-800 px-4 py-3 hover:bg-red-50 dark:hover:bg-red-900/20"
+            >
+              <div className="font-bold text-red-700 dark:text-red-400">Eliminar al chofer y todo lo que cargó</div>
+              <div className="text-sm text-gray-600 dark:text-gray-400">Se borran también sus viajes y gastos, de todas las pantallas, reportes y Excel. No se puede deshacer.</div>
+            </button>
+            <button onClick={() => setChoferABorrar(null)} className="btn btn-secondary w-full">Cancelar</button>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

@@ -42,14 +42,18 @@ export const aNumero = (texto) => {
 
 export const porcentaje = (parte, total) => (total > 0 ? `${Math.round((parte / total) * 100)} %` : '0 %');
 
+// Categorías que se ofrecen al cargar un gasto. Los peajes se registran en cada viaje, no como gasto aparte.
 export const CATEGORIAS_GASTO = [
   { id: 'gasoil', texto: 'Gasoil' },
   { id: 'mantenimiento', texto: 'Mantenimiento y reparaciones' },
   { id: 'neumaticos', texto: 'Neumáticos' },
-  { id: 'peajes', texto: 'Peajes' },
   { id: 'otros', texto: 'Otros' }
 ];
-export const textoCategoria = (id) => (CATEGORIAS_GASTO.find((c) => c.id === id) || { texto: id }).texto;
+// Para mostrar también gastos viejos cargados como "Peajes"
+const CATEGORIA_PEAJES = { id: 'peajes', texto: 'Peajes' };
+export const textoCategoria = (id) => ([...CATEGORIAS_GASTO, CATEGORIA_PEAJES].find((c) => c.id === id) || { texto: id }).texto;
+// Opciones del selector al editar un gasto (conserva "Peajes" si el gasto ya era de ese tipo)
+export const categoriasParaEditar = (actual) => (actual === 'peajes' ? [...CATEGORIAS_GASTO, CATEGORIA_PEAJES] : CATEGORIAS_GASTO);
 
 // Meses activos (el actual y los anteriores hasta `primerMesActivo`), del mas nuevo al mas viejo
 export const mesesActivos = (ventana) => {

@@ -32,3 +32,12 @@ test('importes, números y fechas', () => {
   assert.equal(textoCategoria('neumaticos'), 'Neumáticos');
   assert.equal(fechaCorta('2026-12-01T00:00:00.000Z'), '01/12/2026');
 });
+
+import { CATEGORIAS_GASTO, categoriasParaEditar } from '../src/utils/auxilioFormato.js';
+
+test('los peajes no se ofrecen como gasto, pero un gasto viejo de peajes se sigue mostrando', () => {
+  assert.deepEqual(CATEGORIAS_GASTO.map((c) => c.id), ['gasoil', 'mantenimiento', 'neumaticos', 'otros']);
+  assert.equal(textoCategoria('peajes'), 'Peajes');
+  assert.deepEqual(categoriasParaEditar('gasoil').map((c) => c.id), ['gasoil', 'mantenimiento', 'neumaticos', 'otros']);
+  assert.equal(categoriasParaEditar('peajes').length, 5);
+});
