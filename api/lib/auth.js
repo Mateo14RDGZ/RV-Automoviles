@@ -42,4 +42,8 @@ const isCliente = (req, res, next) => {
   next();
 };
 
-module.exports = { authMiddleware, isAdmin, isStaff, isCliente };
+// Cuanto dura la sesion al iniciar. Los choferes del camion quedan con la sesion abierta en su celular
+// (hasta un anio) y solo la pierden si la cierran ellos o si el administrador los da de baja.
+const duracionSesion = (rol) => (rol === 'chofer' ? '365d' : '24h');
+
+module.exports = { authMiddleware, isAdmin, isStaff, isCliente, duracionSesion };

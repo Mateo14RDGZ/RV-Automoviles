@@ -44,11 +44,15 @@ export const AuthProvider = ({ children }) => {
         })
         .catch((error) => {
           console.error('AuthContext - Error verificando token:', error);
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-          sessionStorage.removeItem('token');
-          sessionStorage.removeItem('user');
-          setUser(null);
+          // Solo se cierra la sesión si el servidor dijo que ya no sirve (vencida o usuario dado de baja).
+          // Sin señal o con el servidor caído se mantiene abierta: se sigue validando en cada pedido.
+          if ([401, 403, 404].includes(error?.status)) {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            sessionStorage.removeItem('token');
+            sessionStorage.removeItem('user');
+            setUser(null);
+          }
         })
         .finally(() => {
           setLoading(false);

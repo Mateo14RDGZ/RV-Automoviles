@@ -52,6 +52,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Cargar Prisma client (mock o real según configuración)
 const prisma = require('./lib/prisma');
 const { armarDatosAuto } = require('./lib/autos');
+const { duracionSesion } = require('./lib/auth');
 const { opcionesConsulta, decodificarArchivo } = require('./lib/comprobantes');
 const { guardarRecibo, guardarRecibosSeguro, olvidarReciboDeCuotaSeguro, limpiarRecibosVencidos } = require('./lib/recibos');
 
@@ -175,7 +176,7 @@ app.post('/api/auth/login', [
     const token = jwt.sign(
       { id: user.id, email: user.email, rol: user.rol },
       process.env.JWT_SECRET,
-      { expiresIn: '24h' }
+      { expiresIn: duracionSesion(user.rol) }
     );
 
     console.log('✅ Token generado exitosamente');
