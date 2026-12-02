@@ -196,14 +196,29 @@ const Layout = () => {
 
           <div className="flex-shrink-0 px-4 py-4 border-t border-gray-200 dark:border-gray-700">
             <div className="flex items-center px-4 py-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg mb-3">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                  {user?.nombre || user?.email}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  {user?.rol === 'admin' ? 'Administrador' : user?.rol === 'empleado' ? 'Empleado' : user?.rol === 'chofer' ? 'Chofer' : 'Cliente'}
-                </p>
-              </div>
+              {user?.rol === 'admin' ? (
+                <button
+                  type="button"
+                  onClick={() => { setSidebarOpen(false); navigate('/configuracion'); }}
+                  className="flex-1 min-w-0 text-left min-h-[44px] -my-1 flex flex-col justify-center"
+                  title="Configuración y notificaciones"
+                  aria-label="Abrir configuración y notificaciones"
+                >
+                  <span className="block text-sm font-medium text-gray-900 dark:text-white truncate">
+                    {user?.nombre || user?.email}
+                  </span>
+                  <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">Administrador</span>
+                </button>
+              ) : (
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                    {user?.nombre || user?.email}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                    {user?.rol === 'empleado' ? 'Empleado' : user?.rol === 'chofer' ? 'Chofer' : 'Cliente'}
+                  </p>
+                </div>
+              )}
               <button
                 onClick={handleLogout}
                 className="ml-3 p-2 text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
@@ -302,14 +317,29 @@ const Layout = () => {
 
             <div className="flex-shrink-0 px-4 py-4 border-t border-gray-200 dark:border-gray-700">
               <div className="flex items-center px-4 py-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg mb-3">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                    {user?.nombre || user?.email}
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                    {user?.rol === 'admin' ? 'Administrador' : user?.rol === 'empleado' ? 'Empleado' : user?.rol === 'chofer' ? 'Chofer' : 'Cliente'}
-                  </p>
-                </div>
+                {user?.rol === 'admin' ? (
+                  <button
+                    type="button"
+                    onClick={() => { setSidebarOpen(false); navigate('/configuracion'); }}
+                    className="flex-1 min-w-0 text-left min-h-[44px] -my-1 flex flex-col justify-center"
+                    title="Configuración y notificaciones"
+                    aria-label="Abrir configuración y notificaciones"
+                  >
+                    <span className="block text-sm font-medium text-gray-900 dark:text-white truncate">
+                      {user?.nombre || user?.email}
+                    </span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">Administrador</span>
+                  </button>
+                ) : (
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                      {user?.nombre || user?.email}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                      {user?.rol === 'empleado' ? 'Empleado' : user?.rol === 'chofer' ? 'Chofer' : 'Cliente'}
+                    </p>
+                  </div>
+                )}
                 <button
                   onClick={handleLogout}
                   className="ml-3 p-2 text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
