@@ -21,13 +21,15 @@ test('encabezado y columnas identicos a la planilla modelo', () => {
   assert.equal(hoja.name, 'Planilla');
   assert.equal(hoja.getCell('B2').value, 'Nombre');
   assert.equal(hoja.getCell('B3').value, 'Localidad');
-  assert.equal(hoja.getCell('B2').font.color.argb, 'FFFF0000');
-  assert.equal(hoja.getCell('B3').font.bold, true);
-  assert.notEqual(hoja.getCell('B2').font.bold, true);
+  assert.equal(hoja.getCell('B2').font.color.argb, 'FFA94442');
+  assert.equal(hoja.getCell('B3').font.color.argb, 'FFA94442');
+  assert.equal(hoja.getCell('B2').font.name, 'Arial');
+  assert.equal(hoja.getCell('B2').font.size, 10);
+  assert.notEqual(hoja.getCell('B3').font.bold, true);
   assert.equal(hoja.getCell('C2').value, 'Bruno González');
   assert.equal(hoja.getCell('C3').value, 'Trinidad');
-  assert.equal(hoja.getCell('C2').border.bottom.color.argb, 'FFFF0000');
-  assert.equal(hoja.getCell('D3').border.bottom.color.argb, 'FFFF0000');
+  assert.equal(hoja.getCell('C2').border.bottom.color.argb, 'FFA6A6A6');
+  assert.equal(hoja.getCell('D3').border.bottom.color.argb, 'FFA6A6A6');
   assert.equal(hoja.getCell('F2').value, 'MOVIDA');
   assert.equal(hoja.getCell('F3').value, 'KM EXTRA');
   assert.equal(hoja.getCell('G2').value, 1200);
@@ -38,19 +40,30 @@ test('encabezado y columnas identicos a la planilla modelo', () => {
   assert.equal(encabezado.fill.fgColor.argb, 'FF365F91');
   assert.equal(encabezado.font.color.argb, 'FFFFFFFF');
   assert.equal(encabezado.font.bold, true);
+  assert.equal(encabezado.font.name, 'Arial');
+  assert.equal(encabezado.font.size, 9);
+  assert.equal(encabezado.alignment.vertical, 'middle');
   assert.equal(encabezado.alignment.horizontal, 'center');
   // sin titulo ni filas de mas arriba, con cuadricula visible y sin congelar
   assert.equal(hoja.getCell('A1').value, null);
   assert.equal(hoja.getCell('A4').value, null);
   assert.notEqual(hoja.views[0]?.showGridLines, false);
-  assert.ok(!hoja.views[0]?.state);
+  // panel congelado en la fila 5, alturas y anchos del original
+  assert.equal(hoja.views[0].state, 'frozen');
+  assert.equal(hoja.views[0].ySplit, 5);
+  assert.equal(hoja.getRow(5).height, 21.95);
+  assert.equal(hoja.getRow(6).height, 15.95);
+  assert.equal(hoja.getRow(2).height, 15.95);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((c) => hoja.getColumn(c).width), [11, 11.42578125, 18.140625, 15.42578125, 15.42578125, 10, 10, 7, 7, 9, 15.42578125]);
+  assert.equal(hoja.pageSetup.printArea, 'A1:K27');
+  assert.equal(hoja.getCell('B6').font.name, 'Calibri');
 });
 
 test('sin valores cargados los rotulos quedan como en la planilla en blanco', () => {
   const hoja = hojaDe([]);
   assert.equal(hoja.getCell('G2').value, '$');
   assert.equal(hoja.getCell('G3').value, '$');
-  assert.equal(hoja.getCell('C2').value, '');
+  assert.equal(hoja.getCell('C2').value, null);
 });
 
 test('los trabajos salen en orden cronologico desde la fila 6, con total por formula', () => {
@@ -61,8 +74,8 @@ test('los trabajos salen en orden cronologico desde la fila 6, con total por for
   ]);
   assert.deepEqual([6, 7, 8].map((f) => hoja.getCell(`B${f}`).value), ['A', 'B', 'C']);
   assert.equal(hoja.getCell('A6').value, '03/11/2026');
-  assert.equal(hoja.getCell('H6').value, 'Sí');
-  assert.equal(hoja.getCell('H7').value, 'No');
+  assert.equal(hoja.getCell('H6').value, 'SI');
+  assert.equal(hoja.getCell('H7').value, 'NO');
   assert.equal(hoja.getCell('J6').value.formula, 'SUM(F6,G6,I6)');
   assert.equal(hoja.getCell('J6').value.result, 64.5);
   assert.ok([0, undefined].includes(hoja.getCell('J7').value.result));
@@ -75,11 +88,11 @@ test('los trabajos salen en orden cronologico desde la fila 6, con total por for
 
 test('las filas vacias quedan con bordes negros, como la planilla en blanco', () => {
   const hoja = hojaDe([trabajo(1, '2026-11-03')]);
-  for (const ref of ['A6', 'K6', 'A7', 'F30', 'K45']) {
+  for (const ref of ['A6', 'K6', 'A7', 'F20', 'K27']) {
     assert.equal(hoja.getCell(ref).border.top.style, 'thin', ref);
     assert.equal(hoja.getCell(ref).border.left.color.argb, 'FF000000', ref);
   }
-  assert.equal(hoja.getCell('A46').border?.top, undefined);
+  assert.equal(hoja.getCell('A28').border?.top, undefined);
 });
 
 test('con mas viajes que filas en blanco la tabla se extiende', () => {

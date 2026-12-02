@@ -12,25 +12,29 @@ const BORDE = { style: 'thin', color: { argb: 'FFB8C2D4' } };
 const BORDES = { top: BORDE, left: BORDE, bottom: BORDE, right: BORDE };
 const FORMATO_IMPORTE = '#,##0.00;-#,##0.00;"-"';
 
-// Planilla de trabajos: copia exacta de la planilla que se usaba a mano (columnas A a K, encabezado en la fila 5)
+// Planilla de trabajos: copia exacta de planilla_movidas.xlsx (columnas A a K, encabezado en la fila 5).
+// Fuentes, colores, anchos, altos y bordes tomados del archivo original.
 const AZUL_PLANILLA = 'FF365F91';
 const NEGRO = { style: 'thin', color: { argb: 'FF000000' } };
 const BORDES_NEGROS = { top: NEGRO, left: NEGRO, bottom: NEGRO, right: NEGRO };
-const ROJO = 'FFFF0000';
-const FILAS_MINIMAS = 40; // filas con bordes, como la planilla en blanco
+const ROJO_ROTULO = 'FFA94442';
+const GRIS_LINEA = { style: 'thin', color: { argb: 'FFA6A6A6' } };
+const FILAS_MINIMAS = 22; // filas con bordes (6 a 27), como la planilla en blanco
+const ALTO_FILA = 15.95;
+const ALTO_ENCABEZADO = 21.95;
 
 const COLUMNAS = [
-  { titulo: 'FECHA', ancho: 10.1 },
-  { titulo: 'MATRICULA', ancho: 11.3 },
-  { titulo: 'MARCA', ancho: 16.9 },
-  { titulo: 'ORIGEN', ancho: 16.6 },
-  { titulo: 'DESTINO', ancho: 18.1 },
-  { titulo: 'MOVIDA', ancho: 10.6 },
-  { titulo: 'KM EXTRAS', ancho: 10.7 },
-  { titulo: 'PEAJES', ancho: 7.6 },
-  { titulo: 'OTROS', ancho: 7.6 },
-  { titulo: 'TOTAL', ancho: 9.4 },
-  { titulo: 'OBSERVACIONES', ancho: 16.9 }
+  { titulo: 'FECHA', ancho: 11 },
+  { titulo: 'MATRICULA', ancho: 11.42578125 },
+  { titulo: 'MARCA', ancho: 18.140625 },
+  { titulo: 'ORIGEN', ancho: 15.42578125 },
+  { titulo: 'DESTINO', ancho: 15.42578125 },
+  { titulo: 'MOVIDA', ancho: 10 },
+  { titulo: 'KM EXTRAS', ancho: 10 },
+  { titulo: 'PEAJES', ancho: 7 },
+  { titulo: 'OTROS', ancho: 7 },
+  { titulo: 'TOTAL', ancho: 9 },
+  { titulo: 'OBSERVACIONES', ancho: 15.42578125 }
 ];
 
 const numero = (valor) => (valor === null || valor === undefined || valor === '' ? null : Number(valor));
@@ -58,61 +62,77 @@ const nuevoLibro = (ExcelJS) => {
 
 // Agrega al libro la hoja con los trabajos de un tipo (seguros o particulares)
 const llenarHojaTrabajos = (libro, { tipo, trabajos, config = {}, nombreHoja }) => {
+  const ordenados = [...trabajos].sort((a, b) => (a.fecha === b.fecha ? a.id - b.id : a.fecha < b.fecha ? -1 : 1));
+  const cantidadFilas = Math.max(FILAS_MINIMAS, ordenados.length);
+  const ultimaFila = 5 + cantidadFilas;
   const hoja = libro.addWorksheet(nombreHoja || TITULOS_AUXILIO[tipo] || 'Planilla', {
-    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 }
+    views: [{ state: 'frozen', ySplit: 5, topLeftCell: 'A6', activeCell: 'A6' }],
+    pageSetup: {
+      orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9,
+      margins: { left: 0.75, right: 0.75, top: 1, bottom: 1, header: 0.5, footer: 0.5 },
+      printArea: `A1:K${ultimaFila}`, printTitlesRow: '1:5'
+    }
   });
+  hoja.properties.defaultColWidth = 9.140625;
   COLUMNAS.forEach((c, i) => { hoja.getColumn(i + 1).width = c.ancho; });
+  for (let f = 1; f <= ultimaFila + 1; f += 1) hoja.getRow(f).height = f === 5 ? ALTO_ENCABEZADO : ALTO_FILA;
 
-  // Nombre y localidad (rojo, con linea abajo) y valores de referencia
-  const rotulo = (fila, texto, negrita) => {
+  const ARIAL = { name: 'Arial', size: 10 };
+  const centrado = { horizontal: 'left', vertical: 'middle' };
+  // Nombre y localidad (rotulo marron rojizo, linea gris abajo) y valores de referencia
+  const rotulo = (fila, texto) => {
     const celda = hoja.getCell(fila, 2);
     celda.value = texto;
-    celda.font = { name: 'Calibri', size: 11, bold: negrita, color: { argb: ROJO } };
+    celda.font = { ...ARIAL, color: { argb: ROJO_ROTULO } };
+    celda.alignment = centrado;
   };
   const linea = (fila, valor) => {
-    hoja.mergeCells(fila, 3, fila, 4);
     const celda = hoja.getCell(fila, 3);
-    celda.value = valor || '';
-    hoja.getCell(fila, 3).border = { bottom: { style: 'thin', color: { argb: ROJO } } };
-    hoja.getCell(fila, 4).border = { bottom: { style: 'thin', color: { argb: ROJO } } };
+    celda.value = valor || null;
+    celda.font = ARIAL;
+    celda.border = { bottom: GRIS_LINEA };
+    hoja.getCell(fila, 4).border = { bottom: GRIS_LINEA };
+    hoja.getCell(fila, 4).font = ARIAL;
   };
   const referencia = (fila, texto, valor) => {
-    hoja.getCell(fila, 6).value = texto;
+    const rot = hoja.getCell(fila, 6);
+    rot.value = texto;
+    rot.font = { ...ARIAL, color: { argb: 'FF000000' } };
+    rot.alignment = centrado;
     const celda = hoja.getCell(fila, 7);
     const n = numero(valor);
-    celda.value = n === null || Number.isNaN(n) ? '$' : n;
-    if (n !== null && !Number.isNaN(n)) celda.numFmt = '"$" #,##0.00';
-    celda.alignment = { horizontal: 'left' };
+    const hay = n !== null && !Number.isNaN(n);
+    celda.value = hay ? n : '$';
+    if (hay) celda.numFmt = '"$" #,##0.00';
+    celda.font = { ...ARIAL, color: { argb: 'FF000000' } };
+    celda.alignment = centrado;
   };
-  rotulo(2, 'Nombre', false);
+  rotulo(2, 'Nombre');
   linea(2, config.nombre);
-  rotulo(3, 'Localidad', true);
+  rotulo(3, 'Localidad');
   linea(3, config.localidad);
   referencia(2, 'MOVIDA', config.valorMovida);
   referencia(3, 'KM EXTRA', config.valorKmExtra);
 
   // Titulos de columnas (fila 5)
-  const filaTitulos = 5;
   COLUMNAS.forEach((c, i) => {
-    const celda = hoja.getCell(filaTitulos, i + 1);
+    const celda = hoja.getCell(5, i + 1);
     celda.value = c.titulo;
-    celda.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    celda.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
     celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZUL_PLANILLA } };
     celda.alignment = { horizontal: 'center', vertical: 'middle' };
     celda.border = BORDES_NEGROS;
   });
 
   // Trabajos en orden cronologico; las filas vacias quedan con bordes, como la planilla en blanco
-  const ordenados = [...trabajos].sort((a, b) => (a.fecha === b.fecha ? a.id - b.id : a.fecha < b.fecha ? -1 : 1));
-  const cantidadFilas = Math.max(FILAS_MINIMAS, ordenados.length);
   for (let i = 0; i < cantidadFilas; i += 1) {
-    const fila = filaTitulos + 1 + i;
+    const fila = 6 + i;
     const t = ordenados[i];
     let valores = new Array(COLUMNAS.length).fill(null);
     if (t) {
       valores = [
         fechaCorta(t.fecha), t.matricula, t.marca, t.origen, t.destino || '',
-        numero(t.movida), numero(t.kmExtras), t.peajes ? 'Sí' : 'No', numero(t.otros),
+        numero(t.movida), numero(t.kmExtras), t.peajes ? 'SI' : 'NO', numero(t.otros),
         { formula: `SUM(F${fila},G${fila},I${fila})`, result: totalDe(t) },
         t.observaciones || ''
       ];
@@ -120,9 +140,9 @@ const llenarHojaTrabajos = (libro, { tipo, trabajos, config = {}, nombreHoja }) 
     valores.forEach((valor, j) => {
       const celda = hoja.getCell(fila, j + 1);
       if (valor !== null) celda.value = valor;
+      celda.font = { name: 'Calibri', size: 11 };
       celda.border = BORDES_NEGROS;
-      celda.alignment = { vertical: 'middle', horizontal: [5, 6, 8, 9].includes(j) ? 'right' : [0, 1, 7].includes(j) ? 'center' : 'left' };
-      if ([5, 6, 8, 9].includes(j)) celda.numFmt = FORMATO_IMPORTE;
+      celda.alignment = { vertical: 'middle' };
     });
   }
 };
