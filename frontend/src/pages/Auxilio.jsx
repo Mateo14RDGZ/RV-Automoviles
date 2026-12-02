@@ -330,7 +330,7 @@ const AuxilioAdmin = () => {
         {pestana !== 'choferes' && (
           // Celular: botones fijos abajo, al alcance del pulgar. Computadora: arriba a la derecha, como antes.
           <div
-            className="fixed bottom-0 inset-x-0 z-30 md:static md:z-auto grid grid-cols-2 gap-3 px-3 pt-3 md:p-0 md:w-auto bg-white/95 dark:bg-gray-900/95 md:bg-transparent md:dark:bg-transparent backdrop-blur border-t border-gray-200 dark:border-gray-700 md:border-0 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] md:shadow-none"
+            className="barra-fija-inferior fixed bottom-0 inset-x-0 z-30 md:static md:z-auto grid grid-cols-2 gap-3 px-3 pt-3 md:p-0 md:w-auto bg-white/95 dark:bg-gray-900/95 md:bg-transparent md:dark:bg-transparent backdrop-blur border-t border-gray-200 dark:border-gray-700 md:border-0 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] md:shadow-none"
             style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
           >
             <button onClick={() => setViajeAbierto(true)} className="btn btn-primary flex items-center justify-center gap-2 py-3 text-base font-bold">

@@ -41,6 +41,17 @@ export const usePWA = () => {
         .register('/sw.js', { scope: '/' })
         .then((registration) => {
           console.log('[PWA] Service Worker registrado:', registration.scope);
+
+          // Al volver a abrir la app (en iPhone queda en segundo plano con la versión vieja) se busca una versión nueva
+          // y, si ya se instaló, se recarga una sola vez para usarla.
+          const habiaControlador = !!navigator.serviceWorker.controller;
+          let hayVersionNueva = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => { if (habiaControlador) hayVersionNueva = true; });
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible') return;
+            if (hayVersionNueva) { window.location.reload(); return; }
+            registration.update().catch(() => {});
+          });
           
           // Verificar actualizaciones
           registration.addEventListener('updatefound', () => {

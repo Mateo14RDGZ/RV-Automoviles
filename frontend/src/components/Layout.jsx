@@ -25,6 +25,12 @@ const Layout = () => {
   const { toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Con el menú del celular abierto, las barras fijas de abajo se esconden (en iPhone podían tapar los toques) y el fondo no se desliza
+  useEffect(() => {
+    document.body.classList.toggle('menu-abierto', sidebarOpen);
+    return () => document.body.classList.remove('menu-abierto');
+  }, [sidebarOpen]);
   const [cuotasVencidas, setCuotasVencidas] = useState(0);
   const isStaff = user?.rol === 'admin' || user?.rol === 'empleado';
 
@@ -315,7 +321,7 @@ const Layout = () => {
               )}
             </nav>
 
-            <div className="flex-shrink-0 px-4 py-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="flex-shrink-0 px-4 pt-4 border-t border-gray-200 dark:border-gray-700" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
               <div className="flex items-center px-4 py-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg mb-3">
                 {user?.rol === 'admin' ? (
                   <button

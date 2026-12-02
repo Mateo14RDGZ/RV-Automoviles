@@ -1,6 +1,6 @@
 // Service Worker para PWA
-const CACHE_NAME = 'rv-automoviles-v11';
-const CACHE_VERSION = '11.0.0';
+const CACHE_NAME = 'rv-automoviles-v12';
+const CACHE_VERSION = '12.0.0';
 
 // Archivos esenciales que se cachearán durante la instalación
 const STATIC_ASSETS = [

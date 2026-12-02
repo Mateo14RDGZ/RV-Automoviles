@@ -781,3 +781,9 @@ html.theme-switching *::after {
   .auxilio-app .btn { min-height: 44px; }
   .auxilio-app .input { min-height: 44px; }
 }
+
+
+/* Menu del celular abierto: nada fijo de abajo debe quedar encima ni capturar toques (problema visto en iPhone) */
+body.menu-abierto { overflow: hidden; }
+body.menu-abierto .ios-bottom-bar,
+body.menu-abierto .barra-fija-inferior { display: none !important; }
