@@ -210,3 +210,8 @@
 
 .ios-embed { background: transparent; }
 @media (min-width: 640px) { .ios-seg-scroll { overflow-x: visible; } }
+
+/* Selector principal de tipo de viaje (Seguros / Particulares): grande, es lo primero que se ve */
+.ios-seg-tipo { padding: 3px; border-radius: 12px; }
+.ios-seg-tipo > button { min-height: 52px; font-size: 17px; font-weight: 600; border-radius: 10px; color: var(--label-2); }
+.ios-seg-tipo > button[aria-pressed='true'] { color: var(--label); }

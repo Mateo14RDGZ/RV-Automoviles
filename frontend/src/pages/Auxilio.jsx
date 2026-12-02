@@ -351,65 +351,64 @@ const AuxilioAdmin = () => {
 
       {esAdmin && <NovedadesBanner onVer={() => irA('seguro')} />}
 
-      {/* Pestanas */}
-      <div className="ios-seg ios-seg-scroll" role="group" aria-label="Secciones">
-        {pestanas.map((p) => (
-          <button key={p.id} onClick={() => cambiarPestana(p.id)} aria-pressed={pestana === p.id}>
-            {p.texto}
-          </button>
-        ))}
+      {/* Lo principal: el tipo de viaje. Lo demas queda como acceso secundario, mas chico */}
+      <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-6">
+        <div className="ios-seg ios-seg-tipo md:flex-1 md:max-w-lg" role="group" aria-label="Tipo de viaje">
+          {[['seguro', 'Seguros'], ['particular', 'Particulares']].map(([id, texto]) => (
+            <button key={id} onClick={() => cambiarPestana(id)} aria-pressed={pestana === id}>{texto}</button>
+          ))}
+        </div>
+        <nav className="flex items-center md:ml-auto -mx-1" aria-label="Otras secciones">
+          {pestanas.filter((p) => p.id !== 'seguro' && p.id !== 'particular').map((p) => (
+            <button
+              key={p.id}
+              onClick={() => cambiarPestana(p.id)}
+              aria-pressed={pestana === p.id}
+              className={`min-h-[44px] px-3 text-sm rounded-lg transition-colors ${pestana === p.id ? 'font-semibold text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20' : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'}`}
+            >
+              {p.texto}
+            </button>
+          ))}
+        </nav>
       </div>
 
       {tipo && (
         <>
-          {/* Datos de la planilla y filtros */}
-          <div className="card p-4 md:p-6 space-y-4">
-            <div className="flex flex-col md:flex-row md:items-end gap-3 md:gap-4">
-              <SelectorMes mes={mes} onChange={setMes} ventana={ventana} esAdmin={esAdmin} />
-              {esAdmin && choferesEnLista.length > 0 && (
-                <div className="md:w-64">
-                  <Etiqueta>Cargado por</Etiqueta>
-                  <select value={filtroChofer} onChange={(e) => setFiltroChofer(e.target.value)} className="input">
-                    <option value="todos">Todos</option>
-                    {choferesEnLista.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
-                  </select>
-                </div>
-              )}
-              {esAdmin && (
-                <div className="flex flex-col sm:flex-row gap-2 md:ml-auto">
-                  <button onClick={abrirConfig} className="btn btn-secondary flex items-center justify-center gap-2">
-                    <Settings className="w-4 h-4" /> Datos de la planilla
-                  </button>
-                  <button
-                    onClick={abrirExcel}
-                    className="btn btn-success flex items-center justify-center gap-2"
-                    title="Descargar la planilla en Excel"
-                  >
-                    <Download className="w-4 h-4" /> Descargar Excel
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-              <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
-                <div className="text-gray-500 dark:text-gray-400">Planilla de</div>
-                <div className="font-semibold text-gray-900 dark:text-white truncate">{cfg.nombre || '-'}</div>
+          {/* Mes, filtro y acciones: una barra tranquila, sin competir con los tipos de viaje */}
+          <div className="flex flex-col md:flex-row md:items-end gap-3 md:gap-4">
+            <SelectorMes mes={mes} onChange={setMes} ventana={ventana} esAdmin={esAdmin} />
+            {esAdmin && choferesEnLista.length > 0 && (
+              <div className="md:w-56">
+                <Etiqueta>Cargado por</Etiqueta>
+                <select value={filtroChofer} onChange={(e) => setFiltroChofer(e.target.value)} className="input">
+                  <option value="todos">Todos</option>
+                  {choferesEnLista.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+                </select>
               </div>
-              <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
-                <div className="text-gray-500 dark:text-gray-400">Localidad</div>
-                <div className="font-semibold text-gray-900 dark:text-white truncate">{cfg.localidad || '-'}</div>
+            )}
+            {esAdmin && (
+              <div className="flex flex-wrap items-center gap-1 md:ml-auto">
+                <button onClick={abrirConfig} className="min-h-[44px] px-3 inline-flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-lg">
+                  <Settings className="w-4 h-4" /> Datos de la planilla
+                </button>
+                <button
+                  onClick={abrirExcel}
+                  className="btn btn-secondary text-sm flex items-center justify-center gap-2 min-h-[44px]"
+                  title="Descargar la planilla en Excel"
+                >
+                  <Download className="w-4 h-4" /> Descargar Excel
+                </button>
               </div>
-              <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
-                <div className="text-gray-500 dark:text-gray-400">Movida $</div>
-                <div className="font-semibold text-gray-900 dark:text-white">{importe(cfg.valorMovida)}</div>
-              </div>
-              <div className="bg-gray-50 dark:bg-gray-900/40 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
-                <div className="text-gray-500 dark:text-gray-400">Km extra $</div>
-                <div className="font-semibold text-gray-900 dark:text-white">{importe(cfg.valorKmExtra)}</div>
-              </div>
-            </div>
+            )}
           </div>
+
+          {/* Datos de la planilla: una sola linea de texto chico */}
+          <p className="text-sm text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-5 gap-y-1">
+            <span>Planilla de <b className="font-medium text-gray-800 dark:text-gray-200">{cfg.nombre || '-'}</b></span>
+            <span>Localidad <b className="font-medium text-gray-800 dark:text-gray-200">{cfg.localidad || '-'}</b></span>
+            <span>Movida $ <b className="font-medium text-gray-800 dark:text-gray-200">{importe(cfg.valorMovida)}</b></span>
+            <span>Km extra $ <b className="font-medium text-gray-800 dark:text-gray-200">{importe(cfg.valorKmExtra)}</b></span>
+          </p>
 
           {archivado && (
             <div className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3">
