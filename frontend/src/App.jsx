@@ -11,6 +11,7 @@ import ChoferLayout from './components/ChoferLayout';
 import ThemeTransitionOverlay from './components/ThemeTransitionOverlay';
 import InstallPWABanner from './components/InstallPWABanner';
 import SplashScreen from './components/SplashScreen';
+import AtajoZoom from './components/AtajoZoom';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import EmpleadoDashboard from './pages/EmpleadoDashboard';
@@ -64,6 +65,7 @@ function App() {
     <ThemeProvider>
       <ThemeTransitionOverlay />
       <ToastProvider>
+        <AtajoZoom />
         <AuthProvider>
           <Router>
             <Routes>
