@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Truck, Plus, Download, Pencil, Trash2, Settings, UserPlus, KeyRound, MapPin } from 'lucide-react';
+import { Truck, Plus, Download, Trash2, Settings, UserPlus, KeyRound, MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { auxilioService } from '../services/apiServices';
@@ -402,14 +402,6 @@ const AuxilioAdmin = () => {
             )}
           </div>
 
-          {/* Datos de la planilla: una sola linea de texto chico */}
-          <p className="text-sm text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-5 gap-y-1">
-            <span>Planilla de <b className="font-medium text-gray-800 dark:text-gray-200">{cfg.nombre || '-'}</b></span>
-            <span>Localidad <b className="font-medium text-gray-800 dark:text-gray-200">{cfg.localidad || '-'}</b></span>
-            <span>Movida $ <b className="font-medium text-gray-800 dark:text-gray-200">{importe(cfg.valorMovida)}</b></span>
-            <span>Km extra $ <b className="font-medium text-gray-800 dark:text-gray-200">{importe(cfg.valorKmExtra)}</b></span>
-          </p>
-
           {archivado && (
             <div className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3">
               Mes archivado (pasaron más de 3 meses). Como administrador podés corregir o eliminar lo que haga falta.
@@ -417,27 +409,29 @@ const AuxilioAdmin = () => {
           )}
 
           {/* Resumen */}
-          <div className={`grid gap-3 md:gap-4 ${esAdmin ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            <div className="card p-4">
+          <div className="card p-4 flex items-center justify-between gap-4">
+            <div>
               <div className="text-sm text-gray-500 dark:text-gray-400">Trabajos en {nombrePeriodo(mes)}</div>
               <div className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">{visibles.length}</div>
             </div>
             {/* Los totales de dinero los ve solo el administrador */}
-            {esAdmin && <div className="card p-4">
-              <div className="text-sm text-gray-500 dark:text-gray-400">Total del período</div>
-              <div className="text-2xl md:text-3xl font-bold text-primary-700 dark:text-primary-400">{importe(totalPeriodo)}</div>
-            </div>}
+            {esAdmin && (
+              <div className="text-right">
+                <div className="text-sm text-gray-500 dark:text-gray-400">Total del período</div>
+                <div className="text-2xl md:text-3xl font-bold text-primary-700 dark:text-primary-400 whitespace-nowrap">{importe(totalPeriodo)}</div>
+              </div>
+            )}
           </div>
 
           {/* Cobro: filtro y acciones en lote */}
           {!cargando && !errorCarga && trabajos.length > 0 && (
-            <div className="card p-3 md:p-4 space-y-3 hover:translate-y-0">
-              <div className="flex gap-2 overflow-x-auto sm:flex-wrap">
+            <div className="space-y-3">
+              <div className="ios-seg ios-seg-scroll md:max-w-xl" role="group" aria-label="Filtrar por cobro">
                 {[['todos', 'Todos', delChofer.length], ['pendientes', 'Pendientes de cobro', cuentas.pendientes], ['cobrados', 'Cobrados', cuentas.cobrados]].map(([id, texto, n]) => (
                   <button
                     key={id}
                     onClick={() => { setFiltroCobro(id); setSeleccion([]); }}
-                    className={`btn flex-shrink-0 whitespace-nowrap ${filtroCobro === id ? 'btn-primary' : 'btn-secondary'}`}
+                    aria-pressed={filtroCobro === id}
                   >
                     {texto} ({n})
                   </button>
@@ -457,7 +451,7 @@ const AuxilioAdmin = () => {
                   Elegir los {visibles.length} pendientes para marcarlos como cobrados
                 </button>
               ) : (
-                <p className="text-sm text-gray-500 dark:text-gray-400">Tildá los viajes para marcarlos como cobrados de una vez, o tocá un viaje para ver su detalle.</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Tocá un viaje para ver el detalle, corregirlo o eliminarlo. Tildá varios para marcarlos como cobrados de una vez.</p>
               )}
             </div>
           )}
@@ -481,7 +475,7 @@ const AuxilioAdmin = () => {
                   <table className="w-full text-sm">
                     <thead className="bg-primary-700 text-white">
                       <tr>
-                        {[...(esAdmin ? ['__sel'] : []), 'Fecha', 'Vehículo', 'Recorrido', 'Movida', 'Km extras', 'Peajes', 'Otros', 'Total', 'Cobro', 'Cargado por', ...(esAdmin ? [''] : [])].map((c, i) => (
+                        {[...(esAdmin ? ['__sel'] : []), 'Fecha', 'Vehículo', 'Recorrido', 'Movida', 'Km extras', 'Peajes', 'Otros', 'Total', 'Cobro', 'Cargado por'].map((c, i) => (
                           <th key={i} className="px-3 py-3 text-left font-semibold whitespace-nowrap">
                             {c === '__sel' ? (
                               <input
@@ -520,16 +514,6 @@ const AuxilioAdmin = () => {
                           <td className="px-3 py-3 text-right font-bold whitespace-nowrap align-top">{importe(t.total)}</td>
                           <td className="px-3 py-3 align-top"><CobroBadge cobrado={t.cobrado} /></td>
                           <td className="px-3 py-3 align-top">{t.cargadoPorNombre}</td>
-                          {esAdmin && (
-                            <td className="px-3 py-3 whitespace-nowrap text-right align-top">
-                              <button onClick={(e) => { e.stopPropagation(); abrirEditar(t); }} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700" title="Editar">
-                                <Pencil className="w-4 h-4" />
-                              </button>
-                              <button onClick={(e) => { e.stopPropagation(); setABorrar(t); }} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400" title="Eliminar">
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </td>
-                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -576,16 +560,6 @@ const AuxilioAdmin = () => {
                     </div>
                     {t.observaciones && <div className="text-sm text-gray-600 dark:text-gray-400 break-words">{t.observaciones}</div>}
                     <div className="text-xs text-gray-500 dark:text-gray-400">Cargado por {t.cargadoPorNombre}</div>
-                    {esAdmin && (
-                      <div className="flex gap-2 pt-1">
-                        <button onClick={(e) => { e.stopPropagation(); abrirEditar(t); }} className="btn btn-secondary flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
-                          <Pencil className="w-4 h-4" /> Editar
-                        </button>
-                        <button onClick={(e) => { e.stopPropagation(); setABorrar(t); }} className="btn btn-danger flex-1 flex items-center justify-center gap-1.5 py-2 text-sm">
-                          <Trash2 className="w-4 h-4" /> Eliminar
-                        </button>
-                      </div>
-                    )}
                   </div>
                 ))}
               </div>
@@ -719,9 +693,9 @@ const AuxilioAdmin = () => {
             <span className="text-xl font-bold text-primary-700 dark:text-primary-400">{importe(totalForm)}</span>
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
-            <button type="button" onClick={() => setFormAbierto(false)} className="btn btn-secondary py-3 sm:py-2">Cancelar</button>
-            <button type="submit" disabled={guardando} className="btn btn-primary py-3 sm:py-2 disabled:opacity-50">
+          <div className="ios-actions">
+            <button type="button" onClick={() => setFormAbierto(false)} className="ios-btn ios-btn-gray" style={{ flex: '0 0 auto', minWidth: 112 }}>Cancelar</button>
+            <button type="submit" disabled={guardando} className="ios-btn">
               {guardando ? 'Guardando...' : editando ? 'Guardar cambios' : 'Guardar trabajo'}
             </button>
           </div>

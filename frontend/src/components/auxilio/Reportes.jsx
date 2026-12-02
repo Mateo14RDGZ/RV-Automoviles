@@ -35,6 +35,7 @@ const Fila = ({ etiqueta, valor, fuerte }) => (
 
 const Reportes = ({ ventana, showToast }) => {
   const [modo, setModo] = useState('mes');
+  const [verDetalle, setVerDetalle] = useState(false);
   const [mes, setMes] = useState(ventana.mesActual);
   const [datos, setDatos] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -102,9 +103,9 @@ const Reportes = ({ ventana, showToast }) => {
   return (
     <div className="space-y-4 md:space-y-6">
       <div className="card p-4 md:p-6 space-y-4">
-        <div className="flex flex-wrap gap-2">
+        <div className="ios-seg ios-seg-scroll md:max-w-md" role="group" aria-label="Período del reporte">
           {MODOS.map((m) => (
-            <button key={m.id} onClick={() => setModo(m.id)} className={`btn ${modo === m.id ? 'btn-primary' : 'btn-secondary'}`}>
+            <button key={m.id} onClick={() => setModo(m.id)} aria-pressed={modo === m.id}>
               {m.texto}
             </button>
           ))}
@@ -163,6 +164,17 @@ const Reportes = ({ ventana, showToast }) => {
             </div>
           </div>
 
+          <button
+            onClick={() => setVerDetalle((v) => !v)}
+            aria-expanded={verDetalle}
+            className="min-h-[44px] px-1 text-sm font-medium text-primary-700 dark:text-primary-400 inline-flex items-center gap-1.5"
+          >
+            {verDetalle ? 'Ocultar el detalle' : 'Ver el detalle completo'}
+            <span aria-hidden="true">{verDetalle ? '▲' : '▼'}</span>
+          </button>
+
+          {verDetalle && (
+          <div className="space-y-4 md:space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4">
             <Caja titulo="Detalle de lo ganado">
               <Fila etiqueta={`Seguros (${datos.porTipo.seguro.cantidad} ${datos.porTipo.seguro.cantidad === 1 ? 'viaje' : 'viajes'})`} valor={importe(datos.porTipo.seguro.total)} />
@@ -242,6 +254,8 @@ const Reportes = ({ ventana, showToast }) => {
                 ))}
               </div>
             </Caja>
+          )}
+          </div>
           )}
         </>
       )}

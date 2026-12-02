@@ -3,7 +3,6 @@ import { Wallet, FileSpreadsheet, ClipboardCheck, Download, Send, CheckCircle } 
 import { auxilioService } from '../../services/apiServices';
 import { descargarExcelAuxilio, descargarExcelCompleto, puedeCompartirArchivos } from '../../utils/auxilioExcel';
 import { restarMeses, rangoDelMes, importe, fechaCorta, textoCategoria, nombrePeriodo } from '../../utils/auxilioFormato';
-import AvisosCelular from './AvisosCelular';
 
 const Tarjeta = ({ icono: Icono, titulo, children }) => (
   <div className="card p-4 md:p-5 hover:translate-y-0 flex flex-col">
@@ -173,7 +172,6 @@ const PanelControl = ({ ventana, config, showToast, onIr, onEditarItem, version 
           )}
         </Tarjeta>
       </div>
-      <AvisosCelular showToast={showToast} />
     </div>
   );
 };

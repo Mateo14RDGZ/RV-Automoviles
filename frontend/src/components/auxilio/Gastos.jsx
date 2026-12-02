@@ -222,9 +222,9 @@ const Gastos = ({ esAdmin, ventana, showToast }) => {
               <input type="text" value={form.descripcion} onChange={cambiar('descripcion')} className="input" maxLength={200} placeholder="Ej: YPF Trinidad, cambio de aceite" />
             </div>
           </div>
-          <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
-            <button type="button" onClick={() => setFormAbierto(false)} className="btn btn-secondary py-3 sm:py-2">Cancelar</button>
-            <button type="submit" disabled={guardando} className="btn btn-primary py-3 sm:py-2 disabled:opacity-50">
+          <div className="ios-actions">
+            <button type="button" onClick={() => setFormAbierto(false)} className="ios-btn ios-btn-gray" style={{ flex: '0 0 auto', minWidth: 112 }}>Cancelar</button>
+            <button type="submit" disabled={guardando} className="ios-btn">
               {guardando ? 'Guardando...' : editando ? 'Guardar cambios' : 'Guardar gasto'}
             </button>
           </div>
