@@ -63,6 +63,21 @@ const Layout = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [user?.rol, navigate]);
 
+  // Atajo Shift+C (solo administrador): abre la configuración de la app, que no figura en el menú
+  useEffect(() => {
+    if (user?.rol !== 'admin') return undefined;
+    const handleKeyDown = (e) => {
+      if (e.code !== 'KeyC' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const el = e.target;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
+      e.preventDefault();
+      navigate('/configuracion');
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [user?.rol, navigate]);
+
   const loadCuotasVencidas = async () => {
     try {
       const response = await api.get('/pagos/vencidas/cantidad');

@@ -23,6 +23,7 @@ import Reportes from './pages/Reportes';
 import ClienteDashboard from './pages/ClienteDashboard';
 import HistorialPagos from './pages/HistorialPagos';
 import Auxilio from './pages/Auxilio';
+import Configuracion from './pages/Configuracion';
 
 // La pantalla de carga se muestra al abrir la app; al recargar la página en la misma sesión se omite.
 const SPLASH_KEY = 'rv-splash-visto';
@@ -79,6 +80,8 @@ function App() {
                   <Route element={<AdminOnlyRoute />}>
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/reportes" element={<Reportes />} />
+                    {/* Configuración: no está en el menú, se abre con Shift + C */}
+                    <Route path="/configuracion" element={<Configuracion />} />
                   </Route>
                   
                   {/* Dashboard para empleados */}
