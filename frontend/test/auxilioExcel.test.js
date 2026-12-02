@@ -16,41 +16,77 @@ test('el periodo se escribe en espanol', () => {
   assert.equal(nombrePeriodo('2026-01'), 'enero 2026');
 });
 
-test('encabezado, columnas de la planilla y datos de la planilla', () => {
+test('encabezado y columnas identicos a la planilla modelo', () => {
   const hoja = hojaDe([trabajo(1, '2026-11-03')], { nombre: 'Bruno González', localidad: 'Trinidad', valorMovida: 1200, valorKmExtra: 35.5 });
-  assert.equal(hoja.name, 'Seguros');
-  assert.equal(hoja.getCell('B4').value, 'Bruno González');
-  assert.equal(hoja.getCell('B5').value, 'Trinidad');
-  assert.equal(hoja.getCell('H4').value, 1200);
-  assert.equal(hoja.getCell('H5').value, 35.5);
-  const titulos = hoja.getRow(7).values.slice(1);
-  assert.deepEqual(titulos.slice(0, 10), ['MATRÍCULA', 'MARCA', 'ORIGEN', 'DESTINO', 'MOVIDA', 'KM EXTRAS', 'PEAJES', 'OTROS', 'TOTAL', 'OBSERVACIONES']);
+  assert.equal(hoja.name, 'Planilla');
+  assert.equal(hoja.getCell('B2').value, 'Nombre');
+  assert.equal(hoja.getCell('B3').value, 'Localidad');
+  assert.equal(hoja.getCell('B2').font.color.argb, 'FFFF0000');
+  assert.equal(hoja.getCell('B3').font.bold, true);
+  assert.notEqual(hoja.getCell('B2').font.bold, true);
+  assert.equal(hoja.getCell('C2').value, 'Bruno González');
+  assert.equal(hoja.getCell('C3').value, 'Trinidad');
+  assert.equal(hoja.getCell('C2').border.bottom.color.argb, 'FFFF0000');
+  assert.equal(hoja.getCell('D3').border.bottom.color.argb, 'FFFF0000');
+  assert.equal(hoja.getCell('F2').value, 'MOVIDA');
+  assert.equal(hoja.getCell('F3').value, 'KM EXTRA');
+  assert.equal(hoja.getCell('G2').value, 1200);
+  assert.equal(hoja.getCell('G3').value, 35.5);
+  const titulos = hoja.getRow(5).values.slice(1);
+  assert.deepEqual(titulos, ['FECHA', 'MATRICULA', 'MARCA', 'ORIGEN', 'DESTINO', 'MOVIDA', 'KM EXTRAS', 'PEAJES', 'OTROS', 'TOTAL', 'OBSERVACIONES']);
+  const encabezado = hoja.getCell('A5');
+  assert.equal(encabezado.fill.fgColor.argb, 'FF365F91');
+  assert.equal(encabezado.font.color.argb, 'FFFFFFFF');
+  assert.equal(encabezado.font.bold, true);
+  assert.equal(encabezado.alignment.horizontal, 'center');
+  // sin titulo ni filas de mas arriba, con cuadricula visible y sin congelar
+  assert.equal(hoja.getCell('A1').value, null);
+  assert.equal(hoja.getCell('A4').value, null);
+  assert.notEqual(hoja.views[0]?.showGridLines, false);
+  assert.ok(!hoja.views[0]?.state);
 });
 
-test('los trabajos salen en orden cronologico, con total por formula y fila de totales', () => {
+test('sin valores cargados los rotulos quedan como en la planilla en blanco', () => {
+  const hoja = hojaDe([]);
+  assert.equal(hoja.getCell('G2').value, '$');
+  assert.equal(hoja.getCell('G3').value, '$');
+  assert.equal(hoja.getCell('C2').value, '');
+});
+
+test('los trabajos salen en orden cronologico desde la fila 6, con total por formula', () => {
   const hoja = hojaDe([
     trabajo(3, '2026-11-12', { matricula: 'C' }),
     trabajo(1, '2026-11-03', { matricula: 'A', peajes: true, otros: 12.5 }),
     trabajo(2, '2026-11-03', { matricula: 'B', movida: null, kmExtras: null })
   ]);
-  assert.deepEqual([8, 9, 10].map((f) => hoja.getCell(`A${f}`).value), ['A', 'B', 'C']);
-  assert.equal(hoja.getCell('G8').value, 'Sí');
-  assert.equal(hoja.getCell('G9').value, 'No');
-  assert.equal(hoja.getCell('I8').value.formula, 'SUM(E8,F8,H8)');
-  assert.equal(hoja.getCell('I8').value.result, 64.5);
-  // ExcelJS no guarda el resultado en cache cuando es 0; Excel lo calcula al abrir el archivo
-  assert.ok([0, undefined].includes(hoja.getCell('I9').value.result));
-  assert.equal(hoja.getCell('I9').value.formula, 'SUM(E9,F9,H9)');
-  assert.equal(hoja.getCell('A11').value, 'TOTALES (3 trabajos)');
-  assert.equal(hoja.getCell('I11').value.formula, 'SUM(I8:I10)');
-  assert.equal(hoja.getCell('I11').value.result, 64.5 + 0 + 52);
-  assert.equal(hoja.getCell('K8').value, '03/11/2026');
+  assert.deepEqual([6, 7, 8].map((f) => hoja.getCell(`B${f}`).value), ['A', 'B', 'C']);
+  assert.equal(hoja.getCell('A6').value, '03/11/2026');
+  assert.equal(hoja.getCell('H6').value, 'Sí');
+  assert.equal(hoja.getCell('H7').value, 'No');
+  assert.equal(hoja.getCell('J6').value.formula, 'SUM(F6,G6,I6)');
+  assert.equal(hoja.getCell('J6').value.result, 64.5);
+  assert.ok([0, undefined].includes(hoja.getCell('J7').value.result));
+  assert.equal(hoja.getCell('J7').value.formula, 'SUM(F7,G7,I7)');
+  assert.equal(hoja.getCell('K6').value, '');
+  // no hay fila de totales ni columnas de mas: solo A a K
+  assert.equal(hoja.getCell('A9').value, null);
+  assert.equal(hoja.getCell('L5').value, null);
 });
 
-test('sin trabajos arma igual la hoja con totales en cero', () => {
-  const hoja = hojaDe([]);
-  assert.equal(hoja.getCell('A8').value, 'TOTALES (0 trabajos)');
-  assert.equal(hoja.getCell('I8').value, 0);
+test('las filas vacias quedan con bordes negros, como la planilla en blanco', () => {
+  const hoja = hojaDe([trabajo(1, '2026-11-03')]);
+  for (const ref of ['A6', 'K6', 'A7', 'F30', 'K45']) {
+    assert.equal(hoja.getCell(ref).border.top.style, 'thin', ref);
+    assert.equal(hoja.getCell(ref).border.left.color.argb, 'FF000000', ref);
+  }
+  assert.equal(hoja.getCell('A46').border?.top, undefined);
+});
+
+test('con mas viajes que filas en blanco la tabla se extiende', () => {
+  const muchos = Array.from({ length: 50 }, (_, i) => trabajo(i + 1, '2026-11-03', { matricula: `M${i}` }));
+  const hoja = hojaDe(muchos);
+  assert.equal(hoja.getCell('B55').value, 'M49');
+  assert.equal(hoja.getCell('B55').border.bottom.style, 'thin');
 });
 
 test('se puede escribir el archivo xlsx', async () => {
@@ -59,7 +95,7 @@ test('se puede escribir el archivo xlsx', async () => {
   assert.ok(buffer.byteLength > 2000);
   const leido = new ExcelJS.Workbook();
   await leido.xlsx.load(buffer);
-  assert.equal(leido.worksheets[0].name, 'Particulares');
+  assert.equal(leido.worksheets[0].name, 'Planilla');
 });
 
 // ---- Excel completo (resumen + seguros + particulares + gastos) ----
@@ -107,11 +143,11 @@ test('cada tipo de viaje va en su hoja y los gastos suman sus totales', () => {
   });
   const seguros = libro.getWorksheet('Seguros');
   const particulares = libro.getWorksheet('Particulares');
-  assert.equal(seguros.getCell('A8').value, 'JFC1684');
-  assert.equal(seguros.getCell('A9').value, 'SEG2');
-  assert.equal(seguros.getCell('A10').value, 'TOTALES (2 trabajos)');
-  assert.equal(particulares.getCell('A8').value, 'PART1');
-  assert.equal(particulares.getCell('A9').value, 'TOTALES (1 trabajo)');
+  assert.equal(seguros.getCell('B6').value, 'JFC1684');
+  assert.equal(seguros.getCell('B7').value, 'SEG2');
+  assert.equal(seguros.getCell('B8').value, null);
+  assert.equal(particulares.getCell('B6').value, 'PART1');
+  assert.equal(particulares.getCell('B7').value, null);
   const gastos = libro.getWorksheet('Gastos');
   assert.equal(gastos.getCell('B5').value, 'Gasoil');
   assert.equal(gastos.getCell('B6').value, 'Mantenimiento y reparaciones');
@@ -147,11 +183,9 @@ test('el Excel completo sin datos no falla y deja todo en cero', async () => {
   assert.ok(buffer.byteLength > 3000);
 });
 
-test('el Excel por tipo incluye la columna COBRO (Cobrado o Pendiente)', () => {
+test('la planilla por tipo no agrega columnas fuera del modelo (el cobro va en el Resumen)', () => {
   const hoja = hojaDe([trabajo(1, '2026-11-03', { cobrado: true }), trabajo(2, '2026-11-04', { cobrado: false, matricula: 'B' })]);
-  assert.equal(hoja.getCell('M7').value, 'COBRO');
-  assert.equal(hoja.getCell('M8').value, 'Cobrado');
-  assert.equal(hoja.getCell('M9').value, 'Pendiente');
+  for (const ref of ['L5', 'M5', 'L6', 'M6', 'M7']) assert.equal(hoja.getCell(ref).value, null, ref);
 });
 
 test('el resumen del Excel completo muestra lo cobrado y lo pendiente', () => {
