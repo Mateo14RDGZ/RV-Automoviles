@@ -102,31 +102,31 @@ const Reportes = ({ ventana, showToast }) => {
 
   return (
     <div className="space-y-4 md:space-y-6">
-      <div className="card p-4 md:p-6 space-y-4">
-        <div className="ios-seg ios-seg-scroll md:max-w-md" role="group" aria-label="Período del reporte">
-          {MODOS.map((m) => (
-            <button key={m.id} onClick={() => setModo(m.id)} aria-pressed={modo === m.id}>
-              {m.texto}
-            </button>
-          ))}
-        </div>
-        {modo === 'mes' && <SelectorMes mes={mes} onChange={setMes} ventana={ventana} esAdmin />}
-        {modo === 'anio' && (
-          <div className="sm:w-48">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Año</label>
-            <select value={mes.slice(0, 4)} onChange={(e) => setMes(`${e.target.value}-${mes.slice(5)}`)} className="input">
-              {Array.from({ length: 4 }, (_, i) => Number(ventana.mesActual.slice(0, 4)) - i).map((a) => (
-                <option key={a} value={a}>{a}</option>
-              ))}
-            </select>
+      <div className="space-y-3 pt-2">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Reporte de {titulo}</h2>
+        <div className="flex flex-col lg:flex-row lg:items-end gap-3 lg:gap-4">
+          <div className="ios-seg ios-seg-scroll lg:w-auto lg:min-w-[22rem]" role="group" aria-label="Período del reporte">
+            {MODOS.map((m) => (
+              <button key={m.id} onClick={() => setModo(m.id)} aria-pressed={modo === m.id}>
+                {m.texto}
+              </button>
+            ))}
           </div>
-        )}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <p className="text-sm text-gray-600 dark:text-gray-400">Reporte de {titulo}</p>
+          {modo === 'mes' && <SelectorMes mes={mes} onChange={setMes} ventana={ventana} esAdmin />}
+          {modo === 'anio' && (
+            <div className="lg:w-40">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Año</label>
+              <select value={mes.slice(0, 4)} onChange={(e) => setMes(`${e.target.value}-${mes.slice(5)}`)} className="input">
+                {Array.from({ length: 4 }, (_, i) => Number(ventana.mesActual.slice(0, 4)) - i).map((a) => (
+                  <option key={a} value={a}>{a}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <button
             onClick={descargarCompleto}
             disabled={exportando || cargando}
-            className="btn btn-success flex items-center justify-center gap-2 disabled:opacity-50"
+            className="btn btn-primary flex items-center justify-center gap-2 disabled:opacity-50 min-h-[44px] lg:ml-auto"
             title="Resumen, viajes de seguros y particulares, y gastos del período elegido, en un solo archivo"
           >
             <FileSpreadsheet className="w-4 h-4" /> {exportando ? 'Generando...' : 'Descargar Excel completo'}
@@ -141,7 +141,7 @@ const Reportes = ({ ventana, showToast }) => {
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600"></div>
         </div>
       ) : sinDatos ? (
-        <div className="card p-10 text-center text-gray-500 dark:text-gray-400">No hay movimientos en este período.</div>
+        <div className="card p-6 text-center text-gray-500 dark:text-gray-400">No hay movimientos en este período.</div>
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">

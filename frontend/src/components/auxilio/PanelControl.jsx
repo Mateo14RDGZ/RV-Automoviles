@@ -83,7 +83,8 @@ const PanelControl = ({ ventana, config, showToast, onIr, onEditarItem, version 
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="space-y-4">
         <Tarjeta icono={Wallet} titulo="Falta cobrar">
           {!pend ? (
             <div className="text-gray-400">...</div>
@@ -105,41 +106,6 @@ const PanelControl = ({ ventana, config, showToast, onIr, onEditarItem, version 
                 )}
               </div>
             </>
-          )}
-        </Tarjeta>
-
-        <Tarjeta icono={FileSpreadsheet} titulo={`Excel de ${nombrePeriodo(mesPrevio)}`}>
-          {!previo ? (
-            <div className="text-gray-400">...</div>
-          ) : (
-            <div className="divide-y divide-gray-200 dark:divide-gray-700">
-              {filasExcel.map((f) => (
-                <div key={f.clave} className="py-2.5 first:pt-0 last:pb-0 flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-gray-900 dark:text-white">{f.texto}</div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">{f.clave === 'completo' ? `${previo.ingresos.cantidad} viajes y ${previo.gastos.cantidad} gastos` : `${f.cantidad} ${f.cantidad === 1 ? 'viaje' : 'viajes'}`}</div>
-                  </div>
-                  <button
-                    onClick={() => generar(f.clave, f.tipo, 'descargar')}
-                    disabled={f.cantidad === 0 || !!trabajando}
-                    className="btn btn-secondary text-sm flex items-center gap-1.5 disabled:opacity-40"
-                    aria-label={`Descargar Excel de ${f.texto}`}
-                  >
-                    <Download className="w-4 h-4" /> {trabajando === f.clave + 'descargar' ? '...' : 'Descargar'}
-                  </button>
-                  {compartir && (
-                    <button
-                      onClick={() => generar(f.clave, f.tipo, 'compartir')}
-                      disabled={f.cantidad === 0 || !!trabajando}
-                      className="btn btn-primary text-sm flex items-center gap-1.5 disabled:opacity-40"
-                      aria-label={`Enviar Excel de ${f.texto}`}
-                    >
-                      <Send className="w-4 h-4" /> {trabajando === f.clave + 'compartir' ? '...' : 'Enviar'}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
           )}
         </Tarjeta>
 
@@ -169,6 +135,49 @@ const PanelControl = ({ ventana, config, showToast, onIr, onEditarItem, version 
                 </button>
               )}
             </>
+          )}
+        </Tarjeta>
+        </div>
+
+        <Tarjeta icono={FileSpreadsheet} titulo={`Excel de ${nombrePeriodo(mesPrevio)}`}>
+          {!previo ? (
+            <div className="text-gray-400">...</div>
+          ) : (
+            <div className="divide-y divide-gray-200 dark:divide-gray-700">
+              {filasExcel.map((f) => (
+                <div key={f.clave} className="py-2.5 first:pt-0 last:pb-0 flex items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium text-gray-900 dark:text-white">{f.texto}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{f.clave === 'completo' ? `${previo.ingresos.cantidad} ${previo.ingresos.cantidad === 1 ? 'viaje' : 'viajes'} y ${previo.gastos.cantidad} ${previo.gastos.cantidad === 1 ? 'gasto' : 'gastos'}` : `${f.cantidad} ${f.cantidad === 1 ? 'viaje' : 'viajes'}`}</div>
+                  </div>
+                  {f.cantidad === 0 ? (
+                    <span className="text-sm text-gray-400 dark:text-gray-500 whitespace-nowrap">Sin movimientos</span>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => generar(f.clave, f.tipo, 'descargar')}
+                        disabled={!!trabajando}
+                        className="btn btn-secondary text-sm flex items-center gap-1.5 disabled:opacity-40 min-h-[44px]"
+                        aria-label={`Descargar Excel de ${f.texto}`}
+                      >
+                        <Download className="w-4 h-4" /> {trabajando === f.clave + 'descargar' ? '...' : 'Descargar'}
+                      </button>
+                      {compartir && (
+                        <button
+                          onClick={() => generar(f.clave, f.tipo, 'compartir')}
+                          disabled={!!trabajando}
+                          className="btn btn-primary text-sm flex items-center justify-center gap-1.5 disabled:opacity-40 min-h-[44px]"
+                          aria-label={`Enviar Excel de ${f.texto}`}
+                          title="Enviar por WhatsApp, correo u otra aplicación"
+                        >
+                          <Send className="w-4 h-4" /> {trabajando === f.clave + 'compartir' ? '...' : 'Enviar'}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </Tarjeta>
       </div>
