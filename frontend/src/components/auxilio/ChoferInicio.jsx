@@ -41,7 +41,6 @@ const Vacio = ({ texto, ayuda }) => (
 // Pantalla de los choferes: dos botones grandes y lo que cargaron este mes
 const ChoferInicio = () => {
   const { showToast } = useToast();
-  const [nombre, setNombre] = useState('');
   const [ventana, setVentana] = useState(() => ({ mesActual: mesActualLocal(), primerMesActivo: restarMeses(mesActualLocal(), 2) }));
   const [mes, setMes] = useState(mesActualLocal());
   const [viajes, setViajes] = useState([]);
@@ -58,7 +57,6 @@ const ChoferInicio = () => {
 
   useEffect(() => {
     auxilioService.yo().then((d) => {
-      setNombre((d.nombre || '').split(' ')[0]);
       auxilioService.config().then(setConfig).catch(() => {});
       if (d.mesActual && d.primerMesActivo) setVentana({ mesActual: d.mesActual, primerMesActivo: d.primerMesActivo });
     }).catch(() => {});
@@ -115,7 +113,7 @@ const ChoferInicio = () => {
   return (
     <div className="space-y-5 pb-32 sm:pb-0">
       <div>
-        <h1 className="ios-large-title">Hola{nombre ? `, ${nombre}` : ''}</h1>
+        <h1 className="ios-large-title">Bienvenido</h1>
         <p className="ios-sub">{hoyEnPalabras()}</p>
       </div>
 

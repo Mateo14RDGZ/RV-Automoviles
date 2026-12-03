@@ -51,7 +51,6 @@ const AuxilioAdmin = () => {
   const [mesExcel, setMesExcel] = useState(mesActualLocal());
   const [trabajos, setTrabajos] = useState([]);
   const [config, setConfig] = useState({ seguro: {}, particular: {} });
-  const [nombreUsuario, setNombreUsuario] = useState('');
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
   const [filtroChofer, setFiltroChofer] = useState('todos');
@@ -115,7 +114,6 @@ const AuxilioAdmin = () => {
 
   useEffect(() => {
     auxilioService.yo().then((d) => {
-      setNombreUsuario(d.nombre || '');
       if (d.mesActual && d.primerMesActivo) setVentana({ mesActual: d.mesActual, primerMesActivo: d.primerMesActivo });
     }).catch(() => {});
     auxilioService.config().then(setConfig).catch(() => {});
@@ -337,7 +335,7 @@ const AuxilioAdmin = () => {
             Servicio de auxilio
           </h1>
           <p className="text-sm md:text-base text-gray-600 dark:text-gray-400 mt-1">
-            {esAdmin ? 'Trabajos del camión de auxilio' : `Hola${nombreUsuario ? `, ${nombreUsuario}` : ''}. Cargá acá los trabajos del camión.`}
+            {esAdmin ? 'Trabajos del camión de auxilio' : 'Bienvenido. Cargá acá los trabajos del camión.'}
           </p>
         </div>
         {pestana !== 'choferes' && (
