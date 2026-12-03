@@ -527,6 +527,23 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
     }
   });
 
+  // Huella liviana de viajes y gastos: cambia cuando alguien carga, corrige o borra algo.
+  // Las pantallas la consultan cada pocos segundos y recargan las listas solo si cambio (casi en tiempo real).
+  router.get('/cambios', async (req, res) => {
+    try {
+      const [viajes, gastos] = await Promise.all([
+        prisma.trabajoAuxilio.aggregate({ _count: { _all: true }, _max: { updatedAt: true } }),
+        prisma.gastoAuxilio.aggregate({ _count: { _all: true }, _max: { updatedAt: true } })
+      ]);
+      const parte = (x) => `${x._count._all}:${x._max.updatedAt ? new Date(x._max.updatedAt).getTime() : 0}`;
+      res.set('Cache-Control', 'no-store');
+      res.json({ firma: `${parte(viajes)}|${parte(gastos)}` });
+    } catch (error) {
+      console.error('Error al consultar cambios de auxilio:', error);
+      res.status(500).json({ error: 'No se pudieron consultar los cambios' });
+    }
+  });
+
   // Lo que cargaron los choferes desde la ultima vez que el administrador miro
   router.get('/novedades', soloAdmin, async (req, res) => {
     try {

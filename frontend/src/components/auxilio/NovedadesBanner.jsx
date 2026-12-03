@@ -10,13 +10,13 @@ const guardar = (valor) => { try { localStorage.setItem(CLAVE, valor); } catch {
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 // "Desde tu última visita: Bruno cargó 3 viajes y 1 gasto"
-const NovedadesBanner = ({ onVer }) => {
+const NovedadesBanner = ({ onVer, version = 0 }) => {
   const [nov, setNov] = useState(null);
 
   const cargar = useCallback(async () => {
     try { setNov(await auxilioService.novedades(leer())); } catch { /* sin conexión: no se muestra nada */ }
   }, []);
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => { cargar(); }, [cargar, version]);
   usePolling(cargar, 60000);
 
   if (!nov || nov.viajes + nov.gastos === 0) return null;

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { TrendingUp, TrendingDown, Wallet, Fuel, FileSpreadsheet } from 'lucide-react';
 import { auxilioService } from '../../services/apiServices';
 import SelectorMes from './SelectorMes';
@@ -33,7 +33,9 @@ const Fila = ({ etiqueta, valor, fuerte }) => (
   </div>
 );
 
-const Reportes = ({ ventana, showToast }) => {
+const Reportes = ({ ventana, showToast, version = 0 }) => {
+  const ultimoRango = useRef(null);
+  const hayDatos = useRef(false);
   const [modo, setModo] = useState('mes');
   const [verDetalle, setVerDetalle] = useState(false);
   const [mes, setMes] = useState(ventana.mesActual);
@@ -53,19 +55,22 @@ const Reportes = ({ ventana, showToast }) => {
 
   useEffect(() => {
     let vigente = true;
-    setCargando(true);
-    setErrorCarga('');
+    // Si solo cambio la version (alguien cargo algo), se actualizan los numeros sin mostrar el cargando
+    const esRecarga = ultimoRango.current === rango && hayDatos.current;
+    ultimoRango.current = rango;
+    if (!esRecarga) { setCargando(true); setErrorCarga(''); }
     auxilioService
       .reportes(rango())
-      .then((d) => { if (vigente) setDatos(d); })
+      .then((d) => { if (vigente) { setDatos(d); hayDatos.current = true; setErrorCarga(''); } })
       .catch((error) => {
-        if (!vigente) return;
+        if (!vigente || esRecarga) return;
         setDatos(null);
+        hayDatos.current = false;
         setErrorCarga(error.message || 'No se pudo armar el reporte');
       })
       .finally(() => { if (vigente) setCargando(false); });
     return () => { vigente = false; };
-  }, [rango]);
+  }, [rango, version]);
 
   const titulo =
     modo === 'tres'

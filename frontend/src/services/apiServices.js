@@ -191,6 +191,7 @@ export const auxilioService = {
   revisarOk: async (item, id) => (await api.put(`/auxilio/revisar/${item}/${id}/ok`)).data,
   novedades: async (desde) => (await api.get('/auxilio/novedades', { params: desde ? { desde } : {} })).data,
   cobroEnLote: async (ids, cobrado) => (await api.put('/auxilio/trabajos/cobro', { ids, cobrado })).data,
+  cambios: async () => (await api.get('/auxilio/cambios')).data,
   pushClave: async () => (await api.get('/auxilio/push/clave')).data,
   pushSuscribir: async (suscripcion) => (await api.post('/auxilio/push/suscribir', suscripcion)).data,
   pushDesuscribir: async (endpoint) => (await api.post('/auxilio/push/desuscribir', { endpoint })).data,

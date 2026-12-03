@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { auxilioService } from '../../services/apiServices';
 import { usePolling } from '../../utils/usePolling';
+import { useCambios } from '../../utils/useCambios';
 import ConfirmDialog from '../ConfirmDialog';
 import NuevoViaje from './NuevoViaje';
 import NuevoGasto from './NuevoGasto';
@@ -87,6 +88,8 @@ const ChoferInicio = () => {
 
   // Si el administrador corrige o borra algo, se refleja en el celular del chofer en menos de 30 segundos
   usePolling(() => cargar(true), 30000);
+  // Y casi al instante cuando algo cambia (el administrador corrige o borra un viaje, o se carga desde otro dispositivo)
+  useCambios(() => cargar(true));
 
   // Mantiene abierto el detalle con los datos al día (por si el administrador lo revisó)
   useEffect(() => {

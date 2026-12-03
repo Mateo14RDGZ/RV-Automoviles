@@ -38,13 +38,26 @@ app.use(cors({
   credentials: true
 }));
 
+// El chequeo de cambios del servicio de auxilio (para ver los viajes y gastos casi en el momento) se consulta cada pocos segundos:
+// tiene su propio limite, mucho mas alto, y no consume el del resto de la API.
+const esConsultaDeCambios = (req) => req.originalUrl.split('?')[0] === '/api/auxilio/cambios';
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
-  message: 'Demasiadas peticiones desde esta IP'
+  message: 'Demasiadas peticiones desde esta IP',
+  skip: esConsultaDeCambios
+});
+
+const cambiosLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 1500,
+  message: 'Demasiadas consultas de cambios desde esta IP',
+  skip: (req) => !esConsultaDeCambios(req)
 });
 
 app.use('/api/', apiLimiter);
+app.use('/api/', cambiosLimiter);
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));

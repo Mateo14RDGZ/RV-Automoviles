@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { auxilioService } from '../services/apiServices';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
+import { useCambios } from '../utils/useCambios';
 import { descargarExcelAuxilio, puedeCompartirArchivos, TITULOS_AUXILIO } from '../utils/auxilioExcel';
 import SelectorMes from '../components/auxilio/SelectorMes';
 import Gastos from '../components/auxilio/Gastos';
@@ -75,20 +76,27 @@ const AuxilioAdmin = () => {
   const tipo = pestana === 'seguro' || pestana === 'particular' ? pestana : null;
   const archivado = mes < ventana.primerMesActivo;
 
-  const cargarTrabajos = useCallback(async () => {
+  // silencioso: se actualiza la lista sin mostrar el cargando y sin vaciarla si falla (por ejemplo, sin señal)
+  const cargarTrabajos = useCallback(async (silencioso = false) => {
     if (!tipo) return;
-    setCargando(true);
-    setErrorCarga('');
+    if (!silencioso) { setCargando(true); setErrorCarga(''); }
     try {
       const { desde, hasta } = rangoDelMes(mes);
       setTrabajos(await auxilioService.trabajos({ tipo, desde, hasta }));
+      setErrorCarga('');
     } catch (error) {
-      setTrabajos([]);
-      setErrorCarga(error.message || 'No se pudieron cargar los trabajos');
+      if (!silencioso) {
+        setTrabajos([]);
+        setErrorCarga(error.message || 'No se pudieron cargar los trabajos');
+      }
     } finally {
-      setCargando(false);
+      if (!silencioso) setCargando(false);
     }
   }, [tipo, mes]);
+
+  // Casi en tiempo real: si un chofer (o el administrador desde otro dispositivo) carga, corrige o borra algo, se refleja en pocos segundos
+  const [cambios, setCambios] = useState(0);
+  useCambios(() => { cargarTrabajos(true); setCambios((c) => c + 1); });
 
   const cargarChoferes = useCallback(async () => {
     try {
@@ -99,6 +107,11 @@ const AuxilioAdmin = () => {
   }, [showToast]);
 
   useEffect(() => { cargarTrabajos(); }, [cargarTrabajos]);
+
+  // Si el viaje abierto en el detalle cambia (o se borra) desde otro dispositivo, el detalle se actualiza solo
+  useEffect(() => {
+    setDetalle((d) => (d ? trabajos.find((v) => v.id === d.id) || null : d));
+  }, [trabajos]);
 
   useEffect(() => {
     auxilioService.yo().then((d) => {
@@ -349,7 +362,7 @@ const AuxilioAdmin = () => {
         )}
       </div>
 
-      {esAdmin && <NovedadesBanner onVer={() => irA('seguro')} />}
+      {esAdmin && <NovedadesBanner onVer={() => irA('seguro')} version={cambios} />}
 
       {/* Lo principal: el tipo de viaje. Lo demas queda como acceso secundario, mas chico */}
       <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-6">
@@ -568,11 +581,11 @@ const AuxilioAdmin = () => {
         </>
       )}
 
-      {pestana === 'gastos' && <Gastos key={refrescar} esAdmin={esAdmin} ventana={ventana} showToast={showToast} />}
+      {pestana === 'gastos' && <Gastos key={refrescar} esAdmin={esAdmin} ventana={ventana} showToast={showToast} version={cambios} />}
       {pestana === 'reportes' && esAdmin && (
         <>
-          <PanelControl ventana={ventana} config={config} showToast={showToast} onIr={irA} onEditarItem={corregirDeRevision} version={refrescar} />
-          <Reportes key={refrescar} ventana={ventana} showToast={showToast} />
+          <PanelControl ventana={ventana} config={config} showToast={showToast} onIr={irA} onEditarItem={corregirDeRevision} version={refrescar + cambios} />
+          <Reportes key={refrescar} ventana={ventana} showToast={showToast} version={cambios} />
         </>
       )}
 

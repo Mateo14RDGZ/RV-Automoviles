@@ -14,7 +14,7 @@ const Etiqueta = ({ children }) => (
   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{children}</label>
 );
 
-const Gastos = ({ esAdmin, ventana, showToast }) => {
+const Gastos = ({ esAdmin, ventana, showToast, version = 0 }) => {
   const [mes, setMes] = useState(ventana.mesActual);
   const [gastos, setGastos] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -25,20 +25,25 @@ const Gastos = ({ esAdmin, ventana, showToast }) => {
   const [guardando, setGuardando] = useState(false);
   const [aBorrar, setABorrar] = useState(null);
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    setErrorCarga('');
+  // silencioso: se actualiza la lista sin mostrar el cargando y sin vaciarla si falla (por ejemplo, sin señal)
+  const cargar = useCallback(async (silencioso = false) => {
+    if (!silencioso) { setCargando(true); setErrorCarga(''); }
     try {
       setGastos(await auxilioService.gastos(rangoDelMes(mes)));
+      setErrorCarga('');
     } catch (error) {
-      setGastos([]);
-      setErrorCarga(error.message || 'No se pudieron cargar los gastos');
+      if (!silencioso) {
+        setGastos([]);
+        setErrorCarga(error.message || 'No se pudieron cargar los gastos');
+      }
     } finally {
-      setCargando(false);
+      if (!silencioso) setCargando(false);
     }
   }, [mes]);
 
   useEffect(() => { cargar(); }, [cargar]);
+  // Casi en tiempo real: cuando alguien carga, corrige o borra algo, la lista se actualiza sola
+  useEffect(() => { if (version > 0) cargar(true); }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const totales = useMemo(() => {
     const gasoil = gastos.filter((g) => g.categoria === 'gasoil');
