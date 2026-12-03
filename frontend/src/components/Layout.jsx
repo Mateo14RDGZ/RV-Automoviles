@@ -1,4 +1,4 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import PageTransition from './PageTransition';
@@ -19,11 +19,13 @@ import {
 import { useState, useEffect } from 'react';
 import api from '../services/api';
 import { usePolling } from '../utils/usePolling';
+import { ponerModoPrueba, modoPruebaActivo } from '../utils/modoPrueba';
 
 const Layout = () => {
   const { user, logout } = useAuth();
   const { toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Con el menú del celular abierto, las barras fijas de abajo se esconden (en iPhone podían tapar los toques) y el fondo no se desliza
@@ -68,6 +70,33 @@ const Layout = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [user?.rol, navigate]);
+
+  // Atajo Shift+P (solo administrador): modo prueba del servicio de auxilio. Entra a auxilio en modo prueba; otra vez Shift+P sale.
+  // Lo de prueba se guarda aparte, no cuenta en nada real y no avisa a nadie. Vale solo dentro de auxilio.
+  useEffect(() => {
+    if (user?.rol !== 'admin') return undefined;
+    const handleKeyDown = (e) => {
+      if (e.code !== 'KeyP' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const el = e.target;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
+      e.preventDefault();
+      if (window.location.pathname !== '/auxilio') {
+        ponerModoPrueba(true);
+        navigate('/auxilio');
+      } else {
+        ponerModoPrueba(!modoPruebaActivo());
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [user?.rol, navigate]);
+
+  // El modo prueba solo vale dentro de auxilio: al ir a cualquier otra sección, o al cerrar sesión, se apaga
+  useEffect(() => {
+    if (location.pathname !== '/auxilio') ponerModoPrueba(false);
+  }, [location.pathname]);
+  useEffect(() => () => ponerModoPrueba(false), []);
 
   // Atajo Shift+C (solo administrador): abre la configuración de la app, que no figura en el menú
   useEffect(() => {

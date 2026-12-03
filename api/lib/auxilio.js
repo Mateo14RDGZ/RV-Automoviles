@@ -137,6 +137,10 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
   const dinero = (v) => `$ ${new Intl.NumberFormat('es-UY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0)}`;
   // Avisa al administrador sin hacer esperar de mas a quien cargo
   const avisar = (aviso) => Promise.race([push.avisarAdmins(aviso), new Promise((r) => setTimeout(r, 2500))]);
+  // Modo prueba (Shift+P): vale para el administrador y para los choferes, y solo si la pantalla lo pide (cabecera X-Modo-Prueba).
+  // Lo de prueba se guarda aparte, nunca se mezcla con lo real (reportes, Excel, pendientes) y nunca manda avisos a nadie.
+  // Cada chofer ve solo su propia prueba; el administrador ve toda la prueba.
+  const enPrueba = (req) => !!req.user && req.headers['x-modo-prueba'] === '1';
 
   // Solo el administrador y los choferes entran a esta parte
   const autenticar = (req, res, next) => {
@@ -199,7 +203,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
   // Vehiculos y lugares de los ultimos viajes (el chofer solo ve los suyos; el administrador, todos)
   router.get('/sugerencias', async (req, res) => {
     try {
-      const where = req.user.rol === 'chofer' ? { cargadoPorId: req.user.id } : {};
+      const where = { prueba: enPrueba(req), ...(req.user.rol === 'chofer' ? { cargadoPorId: req.user.id } : {}) };
       const recientes = await prisma.trabajoAuxilio.findMany({
         where,
         orderBy: { id: 'desc' },
@@ -229,7 +233,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
   router.get('/trabajos', async (req, res) => {
     try {
       const { tipo, desde, hasta, choferId, cobrado } = req.query;
-      const where = {};
+      const where = { prueba: enPrueba(req) };
       if (cobrado !== undefined) {
         if (cobrado !== 'true' && cobrado !== 'false') return res.status(400).json({ error: 'Filtro de cobro inválido' });
         where.cobrado = cobrado === 'true';
@@ -286,9 +290,9 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       if (req.user.rol === 'chofer' || datos.cobrado === undefined) datos.cobrado = datos.tipo === 'particular';
       const nombre = await nombreDe(req.user);
       const trabajo = await prisma.trabajoAuxilio.create({
-        data: { ...datos, fechaCobro: datos.cobrado ? new Date() : null, cargadoPorId: req.user.id, cargadoPorNombre: nombre }
+        data: { ...datos, fechaCobro: datos.cobrado ? new Date() : null, cargadoPorId: req.user.id, cargadoPorNombre: nombre, prueba: enPrueba(req) }
       });
-      if (req.user.rol === 'chofer') {
+      if (req.user.rol === 'chofer' && !enPrueba(req)) {
         await avisar({ titulo: `Nuevo viaje de ${nombre}`, cuerpo: `${trabajo.matricula} - ${dinero(totalDeTrabajo(trabajo))}` });
       }
       res.status(201).json(mostrarTrabajo(trabajo));
@@ -306,7 +310,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       }
       if (typeof cobrado !== 'boolean') return res.status(400).json({ error: 'Indicá si están cobrados o pendientes' });
       const resultado = await prisma.trabajoAuxilio.updateMany({
-        where: { id: { in: ids } },
+        where: { id: { in: ids }, prueba: enPrueba(req) },
         data: { cobrado, fechaCobro: cobrado ? new Date() : null }
       });
       res.json({ actualizados: resultado.count });
@@ -320,7 +324,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       const id = parseInt(req.params.id, 10);
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.trabajoAuxilio.findUnique({ where: { id } });
-      if (!actual) return res.status(404).json({ error: 'Trabajo no encontrado' });
+      if (!actual || actual.prueba !== enPrueba(req)) return res.status(404).json({ error: 'Trabajo no encontrado' });
       const esChofer = req.user.rol === 'chofer';
       if (esChofer) {
         if (actual.cargadoPorId !== req.user.id) return res.status(403).json({ error: MENSAJE_AJENO });
@@ -341,7 +345,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       }
       // Si lo edita el administrador, ya lo miró
       const trabajo = await prisma.trabajoAuxilio.update({ where: { id }, data: esChofer ? datos : { ...datos, revisado: true } });
-      if (esChofer) {
+      if (esChofer && !enPrueba(req)) {
         await avisar({ titulo: `${await nombreDe(req.user)} modificó un viaje`, cuerpo: `${trabajo.matricula} - ${dinero(totalDeTrabajo(trabajo))}` });
       }
       res.json(mostrarTrabajo(trabajo));
@@ -355,7 +359,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       const id = parseInt(req.params.id, 10);
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.trabajoAuxilio.findUnique({ where: { id } });
-      if (!actual) return res.status(404).json({ error: 'Trabajo no encontrado' });
+      if (!actual || actual.prueba !== enPrueba(req)) return res.status(404).json({ error: 'Trabajo no encontrado' });
       const esChofer = req.user.rol === 'chofer';
       if (esChofer) {
         if (actual.cargadoPorId !== req.user.id) return res.status(403).json({ error: MENSAJE_AJENO });
@@ -363,7 +367,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
         if (actual.revisado) return res.status(409).json({ error: MENSAJE_REVISADO });
       }
       await prisma.trabajoAuxilio.deleteMany({ where: { id } });
-      if (esChofer) {
+      if (esChofer && !enPrueba(req)) {
         await avisar({ titulo: `${await nombreDe(req.user)} eliminó un viaje`, cuerpo: `${actual.matricula} - ${dinero(totalDeTrabajo(actual))}` });
       }
       res.json({ mensaje: 'Trabajo eliminado' });
@@ -376,7 +380,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
   router.get('/gastos', async (req, res) => {
     try {
       const { categoria, desde, hasta } = req.query;
-      const where = {};
+      const where = { prueba: enPrueba(req) };
       if (categoria !== undefined) {
         if (!CATEGORIAS_GASTO.includes(categoria)) return res.status(400).json({ error: 'Categoría inválida' });
         where.categoria = categoria;
@@ -415,9 +419,9 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       if (req.user.rol === 'chofer' && estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
       const nombre = await nombreDe(req.user);
       const gasto = await prisma.gastoAuxilio.create({
-        data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: nombre }
+        data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: nombre, prueba: enPrueba(req) }
       });
-      if (req.user.rol === 'chofer') {
+      if (req.user.rol === 'chofer' && !enPrueba(req)) {
         const categoria = { gasoil: 'Gasoil', mantenimiento: 'Mantenimiento', neumaticos: 'Neumáticos', peajes: 'Peajes', otros: 'Otros' }[gasto.categoria] || gasto.categoria;
         await avisar({ titulo: `Nuevo gasto de ${nombre}`, cuerpo: `${categoria} - ${dinero(gasto.monto)}` });
       }
@@ -432,7 +436,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       const id = parseInt(req.params.id, 10);
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.gastoAuxilio.findUnique({ where: { id } });
-      if (!actual) return res.status(404).json({ error: 'Gasto no encontrado' });
+      if (!actual || actual.prueba !== enPrueba(req)) return res.status(404).json({ error: 'Gasto no encontrado' });
       const { error, datos } = prepararGasto(req.body || {});
       if (error) return res.status(400).json({ error });
       res.json(mostrarGasto(await prisma.gastoAuxilio.update({ where: { id }, data: { ...datos, revisado: true } })));
@@ -446,7 +450,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       const id = parseInt(req.params.id, 10);
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const actual = await prisma.gastoAuxilio.findUnique({ where: { id } });
-      if (!actual) return res.status(404).json({ error: 'Gasto no encontrado' });
+      if (!actual || actual.prueba !== enPrueba(req)) return res.status(404).json({ error: 'Gasto no encontrado' });
       await prisma.gastoAuxilio.deleteMany({ where: { id } });
       res.json({ mensaje: 'Gasto eliminado' });
     } catch (error) {
@@ -465,10 +469,10 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       const rango = { gte: desde, lte: hasta };
       const [trabajos, gastos] = await Promise.all([
         prisma.trabajoAuxilio.findMany({
-          where: { fecha: rango },
+          where: { fecha: rango, prueba: enPrueba(req) },
           select: { fecha: true, tipo: true, movida: true, kmExtras: true, otros: true, peajes: true, cobrado: true, cargadoPorNombre: true }
         }),
-        prisma.gastoAuxilio.findMany({ where: { fecha: rango }, select: { fecha: true, categoria: true, monto: true, litros: true } })
+        prisma.gastoAuxilio.findMany({ where: { fecha: rango, prueba: enPrueba(req) }, select: { fecha: true, categoria: true, monto: true, litros: true } })
       ]);
       res.json(resumirPeriodo({ trabajos, gastos, desde: req.query.desde, hasta: req.query.hasta }));
     } catch (error) {
@@ -481,7 +485,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
   router.get('/pendientes', soloAdmin, async (req, res) => {
     try {
       const trabajos = await prisma.trabajoAuxilio.findMany({
-        where: { cobrado: false },
+        where: { cobrado: false, prueba: enPrueba(req) },
         select: { fecha: true, tipo: true, movida: true, kmExtras: true, otros: true, cobrado: true }
       });
       res.json(resumirPendientes(trabajos));
@@ -497,11 +501,11 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       const desde = new Date(hoy.getTime() - 120 * 86400000);
       const [trabajos, gastos] = await Promise.all([
         prisma.trabajoAuxilio.findMany({
-          where: { OR: [{ fecha: { gte: desde } }, { cobrado: false, tipo: 'seguro' }] },
+          where: { prueba: enPrueba(req), OR: [{ fecha: { gte: desde } }, { cobrado: false, tipo: 'seguro' }] },
           select: { id: true, fecha: true, tipo: true, matricula: true, movida: true, kmExtras: true, otros: true, cobrado: true, revisado: true }
         }),
         prisma.gastoAuxilio.findMany({
-          where: { fecha: { gte: desde } },
+          where: { fecha: { gte: desde }, prueba: enPrueba(req) },
           select: { id: true, fecha: true, categoria: true, monto: true, descripcion: true, revisado: true }
         })
       ]);
@@ -519,7 +523,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       if (!Number.isInteger(id)) return res.status(400).json({ error: 'Identificador inválido' });
       const modelo = req.params.item === 'viaje' ? prisma.trabajoAuxilio : req.params.item === 'gasto' ? prisma.gastoAuxilio : null;
       if (!modelo) return res.status(400).json({ error: 'Tipo inválido' });
-      const resultado = await modelo.updateMany({ where: { id }, data: { revisado: true } });
+      const resultado = await modelo.updateMany({ where: { id, prueba: enPrueba(req) }, data: { revisado: true } });
       if (resultado.count === 0) return res.status(404).json({ error: 'No encontrado' });
       res.json({ mensaje: 'Listo' });
     } catch (error) {
@@ -527,13 +531,30 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
     }
   });
 
+  // Borra lo cargado en modo prueba (el administrador, toda la prueba; un chofer, solo la suya).
+  // Solo funciona estando en modo prueba y nunca toca lo real.
+  router.delete('/prueba', async (req, res) => {
+    try {
+      if (!enPrueba(req)) return res.status(400).json({ error: 'Solo se puede borrar lo de prueba estando en modo prueba' });
+      const donde = req.user.rol === 'chofer' ? { prueba: true, cargadoPorId: req.user.id } : { prueba: true };
+      const [viajes, gastos] = await Promise.all([
+        prisma.trabajoAuxilio.deleteMany({ where: donde }),
+        prisma.gastoAuxilio.deleteMany({ where: donde })
+      ]);
+      res.json({ viajes: viajes.count, gastos: gastos.count });
+    } catch (error) {
+      fallo(res, error, 'Error al borrar lo de prueba');
+    }
+  });
+
   // Huella liviana de viajes y gastos: cambia cuando alguien carga, corrige o borra algo.
   // Las pantallas la consultan cada pocos segundos y recargan las listas solo si cambio (casi en tiempo real).
   router.get('/cambios', async (req, res) => {
     try {
+      const donde = { prueba: enPrueba(req) };
       const [viajes, gastos] = await Promise.all([
-        prisma.trabajoAuxilio.aggregate({ _count: { _all: true }, _max: { updatedAt: true } }),
-        prisma.gastoAuxilio.aggregate({ _count: { _all: true }, _max: { updatedAt: true } })
+        prisma.trabajoAuxilio.aggregate({ where: donde, _count: { _all: true }, _max: { updatedAt: true } }),
+        prisma.gastoAuxilio.aggregate({ where: donde, _count: { _all: true }, _max: { updatedAt: true } })
       ]);
       const parte = (x) => `${x._count._all}:${x._max.updatedAt ? new Date(x._max.updatedAt).getTime() : 0}`;
       res.set('Cache-Control', 'no-store');
@@ -550,7 +571,7 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       const ahora = new Date();
       const desde = req.query.desde ? new Date(req.query.desde) : new Date(ahora.getTime() - 86400000);
       if (Number.isNaN(desde.getTime())) return res.status(400).json({ error: 'Fecha inválida' });
-      const where = { createdAt: { gt: desde }, cargadoPorId: { not: null, notIn: [req.user.id] } };
+      const where = { createdAt: { gt: desde }, cargadoPorId: { not: null, notIn: [req.user.id] }, prueba: enPrueba(req) };
       const [viajes, gastos] = await Promise.all([
         prisma.trabajoAuxilio.findMany({ where, select: { cargadoPorNombre: true } }),
         prisma.gastoAuxilio.findMany({ where, select: { cargadoPorNombre: true } })

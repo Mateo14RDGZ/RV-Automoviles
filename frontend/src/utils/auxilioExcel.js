@@ -1,6 +1,8 @@
 // Excel de las planillas de auxilio (seguros y particulares), con el mismo orden de columnas
 // que la planilla que se usaba a mano. La biblioteca se carga solo al descargar.
 
+import { modoPruebaActivo } from './modoPrueba';
+
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 export const TITULOS_AUXILIO = { seguro: 'Seguros', particular: 'Particulares' };
@@ -351,7 +353,9 @@ export const puedeCompartirArchivos = () => {
 };
 
 // Entrega el archivo: lo descarga o abre el menu de compartir. Devuelve el nombre, o null si se canceló el envío.
-const entregarArchivo = async (buffer, nombre, accion) => {
+const entregarArchivo = async (buffer, nombreBase, accion) => {
+  // En modo prueba el archivo se identifica para que no se confunda con uno real
+  const nombre = modoPruebaActivo() ? nombreBase.replace('RV_Auxilio_', 'RV_Auxilio_PRUEBA_') : nombreBase;
   if (accion === 'compartir') {
     try {
       await navigator.share({ files: [new File([buffer], nombre, { type: TIPO_XLSX })], title: nombre });

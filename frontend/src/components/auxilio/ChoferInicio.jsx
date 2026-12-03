@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { auxilioService } from '../../services/apiServices';
 import { usePolling } from '../../utils/usePolling';
 import { useCambios } from '../../utils/useCambios';
+import { useModoPrueba, ponerModoPrueba } from '../../utils/modoPrueba';
 import ConfirmDialog from '../ConfirmDialog';
 import NuevoViaje from './NuevoViaje';
 import NuevoGasto from './NuevoGasto';
@@ -41,6 +42,9 @@ const Vacio = ({ texto, ayuda }) => (
 // Pantalla de los choferes: dos botones grandes y lo que cargaron este mes
 const ChoferInicio = () => {
   const { showToast } = useToast();
+  // Modo prueba (Shift+P): lo que se carga no cuenta en nada real y no le avisa a nadie
+  const modoPrueba = useModoPrueba();
+  const [confirmarBorrarPrueba, setConfirmarBorrarPrueba] = useState(false);
   const [ventana, setVentana] = useState(() => ({ mesActual: mesActualLocal(), primerMesActivo: restarMeses(mesActualLocal(), 2) }));
   const [mes, setMes] = useState(mesActualLocal());
   const [viajes, setViajes] = useState([]);
@@ -80,14 +84,21 @@ const ChoferInicio = () => {
     } finally {
       if (!silencioso) setCargando(false);
     }
-  }, [mes]);
+  }, [mes, modoPrueba]);
 
   useEffect(() => { cargar(); }, [cargar]);
 
   // Si el administrador corrige o borra algo, se refleja en el celular del chofer en menos de 30 segundos
   usePolling(() => cargar(true), 30000);
   // Y casi al instante cuando algo cambia (el administrador corrige o borra un viaje, o se carga desde otro dispositivo)
-  useCambios(() => cargar(true));
+  useCambios(() => cargar(true), 4000, true, modoPrueba ? 'prueba' : 'real');
+
+  // Al entrar o salir del modo prueba se cierra lo que estuviera abierto (para no guardar algo en el modo equivocado)
+  const primeraVezModo = useRef(true);
+  useEffect(() => {
+    if (primeraVezModo.current) { primeraVezModo.current = false; return; }
+    setDetalle(null); setEditando(null); setViajeAbierto(false); setGastoAbierto(false); setABorrar(null);
+  }, [modoPrueba]);
 
   // Mantiene abierto el detalle con los datos al día (por si el administrador lo revisó)
   useEffect(() => {
@@ -110,8 +121,30 @@ const ChoferInicio = () => {
     }
   };
 
+  const borrarLoDePrueba = async () => {
+    try {
+      const r = await auxilioService.borrarPrueba();
+      showToast(`Se borró lo de prueba: ${r.viajes} ${r.viajes === 1 ? 'viaje' : 'viajes'} y ${r.gastos} ${r.gastos === 1 ? 'gasto' : 'gastos'}`, 'success');
+      await cargar();
+    } catch (error) {
+      showToast(error.message || 'No se pudo borrar lo de prueba', 'error');
+    }
+  };
+
   return (
     <div className="space-y-5 pb-32 sm:pb-0">
+      {modoPrueba && (
+        <div role="status" className="rounded-2xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 space-y-3">
+          <div>
+            <div className="ios-headline text-amber-900 dark:text-amber-200">Modo prueba</div>
+            <div className="ios-sub text-amber-900/90 dark:text-amber-200/90">Lo que cargues acá no es real y no le llega aviso a nadie.</div>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => setConfirmarBorrarPrueba(true)} className="ios-btn ios-btn-tinted ios-btn-sm flex-1">Borrar lo de prueba</button>
+            <button onClick={() => ponerModoPrueba(false)} className="ios-btn ios-btn-sm flex-1">Salir del modo prueba</button>
+          </div>
+        </div>
+      )}
       <div>
         <h1 className="ios-large-title">Bienvenido</h1>
         <p className="ios-sub">{hoyEnPalabras()}</p>
@@ -199,6 +232,15 @@ const ChoferInicio = () => {
         onEliminar={(t) => { setDetalle(null); setABorrar(t); }}
       />
       <EditarViaje viaje={editando} onClose={() => setEditando(null)} onGuardado={() => cargar()} ventana={ventana} showToast={showToast} />
+      <ConfirmDialog
+        isOpen={confirmarBorrarPrueba}
+        onClose={() => setConfirmarBorrarPrueba(false)}
+        onConfirm={borrarLoDePrueba}
+        title="Borrar lo de prueba"
+        message="Se borran los viajes y gastos que cargaste en modo prueba. Lo real no se toca."
+        confirmText="Borrar"
+        ios
+      />
       <ConfirmDialog
         isOpen={!!aBorrar}
         onClose={() => setABorrar(null)}

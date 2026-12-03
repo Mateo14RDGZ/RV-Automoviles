@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { ponerModoPrueba, modoPruebaActivo } from '../utils/modoPrueba';
 
 // Diseño de los choferes del camion: sin menu lateral, solo la barra superior y la seccion de auxilio.
 const ChoferLayout = () => {
@@ -23,6 +24,20 @@ const ChoferLayout = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleTheme]);
+
+  // Atajo Shift+P: modo prueba (no cuenta en nada real y no manda avisos). Otra vez Shift+P sale. Se apaga al cerrar sesión.
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.code !== 'KeyP' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const el = e.target;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
+      e.preventDefault();
+      ponerModoPrueba(!modoPruebaActivo());
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => { window.removeEventListener('keydown', handleKeyDown); ponerModoPrueba(false); };
+  }, []);
 
   const salir = () => {
     logout();

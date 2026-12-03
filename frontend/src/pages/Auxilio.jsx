@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Truck, Plus, Download, Trash2, Settings, UserPlus, KeyRound, MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -6,6 +6,7 @@ import { auxilioService } from '../services/apiServices';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useCambios } from '../utils/useCambios';
+import { useModoPrueba, ponerModoPrueba } from '../utils/modoPrueba';
 import { descargarExcelAuxilio, puedeCompartirArchivos, TITULOS_AUXILIO } from '../utils/auxilioExcel';
 import SelectorMes from '../components/auxilio/SelectorMes';
 import Gastos from '../components/auxilio/Gastos';
@@ -34,6 +35,9 @@ const AuxilioAdmin = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
   const esAdmin = user?.rol === 'admin';
+  // Modo prueba (Shift+P): lo que se carga se guarda aparte, no cuenta en nada real y no avisa a nadie
+  const modoPrueba = useModoPrueba();
+  const [confirmarBorrarPrueba, setConfirmarBorrarPrueba] = useState(false);
 
   // El administrador arranca en el resumen del mes; es lo primero que se quiere ver
   const [pestana, setPestana] = useState('reportes'); // reportes | seguro | particular | gastos | choferes
@@ -91,11 +95,24 @@ const AuxilioAdmin = () => {
     } finally {
       if (!silencioso) setCargando(false);
     }
-  }, [tipo, mes]);
+  }, [tipo, mes, modoPrueba]);
 
   // Casi en tiempo real: si un chofer (o el administrador desde otro dispositivo) carga, corrige o borra algo, se refleja en pocos segundos
   const [cambios, setCambios] = useState(0);
-  useCambios(() => { cargarTrabajos(true); setCambios((c) => c + 1); });
+  useCambios(() => { cargarTrabajos(true); setCambios((c) => c + 1); }, 4000, true, modoPrueba ? 'prueba' : 'real');
+
+  // Al entrar o salir del modo prueba se recarga todo y se cierra lo que estuviera abierto (nada de lo real se mezcla con lo de prueba)
+  const primeraVezModo = useRef(true);
+  useEffect(() => {
+    if (primeraVezModo.current) { primeraVezModo.current = false; return; }
+    setRefrescar((r) => r + 1);
+    setSeleccion([]);
+    setDetalle(null);
+    setFormAbierto(false);
+    setViajeAbierto(false);
+    setGastoAbierto(false);
+    if (modoPrueba) setPestana((p) => (p === 'choferes' ? 'seguro' : p)); // los choferes son cuentas reales: no se tocan desde la prueba
+  }, [modoPrueba]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cargarChoferes = useCallback(async () => {
     try {
@@ -317,6 +334,17 @@ const AuxilioAdmin = () => {
     }
   };
 
+  const borrarLoDePrueba = async () => {
+    try {
+      const r = await auxilioService.borrarPrueba();
+      showToast(`Se borró lo de prueba: ${r.viajes} ${r.viajes === 1 ? 'viaje' : 'viajes'} y ${r.gastos} ${r.gastos === 1 ? 'gasto' : 'gastos'}`, 'success');
+      setRefrescar((x) => x + 1);
+      await cargarTrabajos();
+    } catch (error) {
+      showToast(error.message || 'No se pudo borrar lo de prueba', 'error');
+    }
+  };
+
   const cfg = (tipo && config[tipo]) || {};
   const pestanas = [
     ...(esAdmin ? [{ id: 'reportes', texto: 'Reportes' }] : []),
@@ -328,11 +356,26 @@ const AuxilioAdmin = () => {
 
   return (
     <div className="auxilio-app ios ios-embed space-y-4 md:space-y-6 pb-24 md:pb-0">
+      {modoPrueba && (
+        <div role="status" className="rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="font-bold text-amber-900 dark:text-amber-200">Modo prueba</div>
+            <div className="text-sm text-amber-900/90 dark:text-amber-200/90">
+              Lo que cargues acá se guarda aparte: no cuenta en los reportes ni en el Excel real, y no le llega aviso a nadie. Para volver a lo real, salí del modo prueba (o apretá Shift + P).
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setConfirmarBorrarPrueba(true)} className="btn btn-secondary min-h-[44px]">Borrar lo de prueba</button>
+            <button onClick={() => ponerModoPrueba(false)} className="btn btn-primary min-h-[44px]">Salir del modo prueba</button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3 md:gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
             <Truck className="w-7 h-7 md:w-8 md:h-8 text-primary-600 dark:text-primary-400" />
             Servicio de auxilio
+            {modoPrueba && <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-200 text-amber-900">PRUEBA</span>}
           </h1>
           <p className="text-sm md:text-base text-gray-600 dark:text-gray-400 mt-1">
             {esAdmin ? 'Trabajos del camión de auxilio' : 'Bienvenido. Cargá acá los trabajos del camión.'}
@@ -370,7 +413,7 @@ const AuxilioAdmin = () => {
           ))}
         </div>
         <nav className="flex items-center md:ml-auto -mx-1" aria-label="Otras secciones">
-          {pestanas.filter((p) => p.id !== 'seguro' && p.id !== 'particular').map((p) => (
+          {pestanas.filter((p) => p.id !== 'seguro' && p.id !== 'particular' && !(modoPrueba && p.id === 'choferes')).map((p) => (
             <button
               key={p.id}
               onClick={() => cambiarPestana(p.id)}
@@ -399,9 +442,11 @@ const AuxilioAdmin = () => {
             )}
             {esAdmin && (
               <div className="flex flex-wrap items-center gap-1 md:ml-auto">
-                <button onClick={abrirConfig} className="min-h-[44px] px-3 inline-flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-lg">
-                  <Settings className="w-4 h-4" /> Datos de la planilla
-                </button>
+                {!modoPrueba && (
+                  <button onClick={abrirConfig} className="min-h-[44px] px-3 inline-flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white rounded-lg">
+                    <Settings className="w-4 h-4" /> Datos de la planilla
+                  </button>
+                )}
                 <button
                   onClick={abrirExcel}
                   className="btn btn-secondary text-sm flex items-center justify-center gap-2 min-h-[44px]"
@@ -803,6 +848,15 @@ const AuxilioAdmin = () => {
         </form>
       </Modal>
 
+      <ConfirmDialog
+        isOpen={confirmarBorrarPrueba}
+        onClose={() => setConfirmarBorrarPrueba(false)}
+        onConfirm={borrarLoDePrueba}
+        title="Borrar lo de prueba"
+        message="Se borran todos los viajes y gastos cargados en modo prueba. Lo real no se toca."
+        confirmText="Borrar"
+        ios
+      />
       <ConfirmDialog
         isOpen={!!aBorrar}
         onClose={() => setABorrar(null)}

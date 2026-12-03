@@ -159,10 +159,13 @@ model TrabajoAuxilio {
   cargadoPorNombre String
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+  // Modo prueba (Shift+P): lo cargado en modo prueba se guarda aparte, no cuenta en nada real y no avisa a nadie
+  prueba           Boolean  @default(false)
 
   @@index([tipo, fecha])
   @@index([cargadoPorId])
   @@index([cobrado])
+  @@index([prueba])
 }
 
 // Datos del encabezado de cada planilla de auxilio
@@ -195,9 +198,12 @@ model GastoAuxilio {
   cargadoPorNombre String
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+  // Modo prueba (Shift+P): lo cargado en modo prueba se guarda aparte, no cuenta en nada real y no avisa a nadie
+  prueba           Boolean  @default(false)
 
   @@index([fecha])
   @@index([cargadoPorId])
+  @@index([prueba])
 }
 
 // Celulares del administrador que reciben avisos cuando un chofer carga algo

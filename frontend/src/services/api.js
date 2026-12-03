@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { modoPruebaActivo } from '../utils/modoPrueba';
 
 // Obtener la URL de la API desde las variables de entorno
 // En desarrollo: http://localhost:5000/api
@@ -23,6 +24,10 @@ const api = axios.create({
 // Interceptor para agregar el token a todas las peticiones
 api.interceptors.request.use(
   (config) => {
+    // Modo prueba (Shift+P): solo las llamadas del servicio de auxilio van marcadas como de prueba
+    if (modoPruebaActivo() && String(config.url || '').startsWith('/auxilio')) {
+      config.headers['X-Modo-Prueba'] = '1';
+    }
     // Buscar el token en localStorage o sessionStorage
     const token = localStorage.getItem('token') || sessionStorage.getItem('token');
     if (token) {
