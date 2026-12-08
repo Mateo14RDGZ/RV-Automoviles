@@ -413,7 +413,8 @@ app.get('/api/autos/:id', authenticateToken, async (req, res) => {
       where: { id: parseInt(req.params.id) },
       include: {
         cliente: true,
-        pagos: { orderBy: { numeroCuota: 'asc' } }
+        pagos: { orderBy: { numeroCuota: 'asc' } },
+        permutas: true
       }
     });
 
@@ -678,7 +679,8 @@ app.get('/api/clientes/:id', authenticateToken, async (req, res) => {
       where: { id: parseInt(req.params.id) },
       include: {
         autos: { include: { pagos: true } },
-        usuario: { select: { id: true, email: true, rol: true } }
+        usuario: { select: { id: true, email: true, rol: true } },
+        permutas: true
       }
     });
 

@@ -5,10 +5,15 @@ import { useToast } from '../context/ToastContext';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { SkeletonTable } from '../components/SkeletonLoader';
 import { EmptyClientes, EmptySearch } from '../components/EmptyStateIllustrated';
+import { DetalleAuto, DetalleCliente } from '../components/DetallesRegistro';
 
 const Clientes = () => {
   const { showToast } = useToast();
   const [clientes, setClientes] = useState([]);
+  // Detalle completo (se abre al tocar un cliente, o uno de sus autos)
+  const [clienteDetalle, setClienteDetalle] = useState(null);
+  const [clienteDetalleId, setClienteDetalleId] = useState(null);
+  const [autoDetalleId, setAutoDetalleId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -246,7 +251,7 @@ const Clientes = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6 px-2 md:px-0">
           {filteredClientes.map((cliente, index) => (
-            <div key={cliente.id} className="card p-4 md:p-6 hover:shadow-xl hover-lift transition-all duration-300 animate-fadeInUp" style={{animationDelay: `${0.1 * (index % 6)}s`}}>
+            <div key={cliente.id} onClick={() => setClienteDetalle(cliente)} className="card p-4 md:p-6 hover:shadow-xl hover-lift transition-all duration-300 animate-fadeInUp cursor-pointer" style={{animationDelay: `${0.1 * (index % 6)}s`}}>
               <div className="flex items-start justify-between mb-3 md:mb-4">
                 <div className="flex items-center gap-2.5 md:gap-3">
                   <div className="w-10 h-10 md:w-12 md:h-12 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center flex-shrink-0">
@@ -283,7 +288,14 @@ const Clientes = () => {
                   <p className="text-[10px] md:text-xs text-gray-500 dark:text-gray-400 mb-2">Autos asociados:</p>
                   <div className="space-y-1">
                     {cliente.autos.map((auto) => (
-                      <div key={auto.id} className="flex items-center justify-between text-[10px] md:text-xs">
+                      <div
+                        key={auto.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => { e.stopPropagation(); setAutoDetalleId(auto.id); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setAutoDetalleId(auto.id); } }}
+                        className="flex items-center justify-between text-[10px] md:text-xs rounded px-1 -mx-1 py-1 hover:bg-gray-100 dark:hover:bg-gray-700/50"
+                      >
                         <span className="text-gray-700 dark:text-gray-300 truncate flex-1">
                           {auto.marca} {auto.modelo}
                         </span>
@@ -296,7 +308,7 @@ const Clientes = () => {
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2 pt-3 md:pt-4 border-t border-gray-200 dark:border-gray-700">
+              <div className="flex flex-wrap gap-2 pt-3 md:pt-4 border-t border-gray-200 dark:border-gray-700" onClick={(e) => e.stopPropagation()}>
                 <button
                   onClick={() => handleEdit(cliente)}
                   className="flex-1 min-w-0 btn btn-secondary text-xs md:text-sm py-2 flex items-center justify-center gap-1.5"
@@ -327,6 +339,20 @@ const Clientes = () => {
           ))}
         </div>
       )}
+
+      {/* Detalle completo del cliente y de sus autos */}
+      <DetalleCliente
+        cliente={clienteDetalle}
+        id={clienteDetalleId}
+        onClose={() => { setClienteDetalle(null); setClienteDetalleId(null); }}
+        onEditar={clienteDetalleId ? undefined : (c) => { setClienteDetalle(null); handleEdit(c); }}
+        onVerAuto={(id) => { setClienteDetalle(null); setClienteDetalleId(null); setAutoDetalleId(id); }}
+      />
+      <DetalleAuto
+        id={autoDetalleId}
+        onClose={() => setAutoDetalleId(null)}
+        onVerCliente={(id) => { setAutoDetalleId(null); setClienteDetalle(null); setClienteDetalleId(id); }}
+      />
 
       {/* Modal de formulario */}
       {showModal && (

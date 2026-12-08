@@ -28,7 +28,7 @@ const InstallPWABanner = () => {
       {/* Botón flotante de instalación */}
       <button
         onClick={() => setShowModal(true)}
-        className={`fixed right-6 ${enAuxilio ? 'z-20 bottom-36 md:bottom-6' : 'z-50 bottom-6'} p-4 bg-gradient-to-br from-primary-500 via-primary-600 to-purple-600 hover:from-primary-600 hover:via-primary-700 hover:to-purple-700 text-white rounded-full shadow-2xl hover:shadow-3xl transform hover:scale-110 active:scale-95 transition-all duration-200 group`}
+        className={`fixed right-6 ${enAuxilio ? 'z-20 bottom-36 md:bottom-6' : 'z-30 bottom-6'} p-4 bg-gradient-to-br from-primary-500 via-primary-600 to-purple-600 hover:from-primary-600 hover:via-primary-700 hover:to-purple-700 text-white rounded-full shadow-2xl hover:shadow-3xl transform hover:scale-110 active:scale-95 transition-all duration-200 group`}
         aria-label="Instalar aplicación"
       >
         <div className="relative">
