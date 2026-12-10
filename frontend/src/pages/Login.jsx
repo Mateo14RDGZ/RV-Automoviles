@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useEnLinea } from '../utils/conexion';
 import { Car, Lock, Mail, ArrowRight, Sparkles, ShieldCheck, CreditCard, IdCard, Eye, EyeOff } from 'lucide-react';
 
 const Login = () => {
@@ -16,6 +17,7 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordCliente, setShowPasswordCliente] = useState(false);
   const { login, loginCliente } = useAuth();
+  const enLinea = useEnLinea();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -96,6 +98,11 @@ const Login = () => {
             </div>
           )}
 
+          {!enLinea && (
+            <div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 text-sm">
+              Sin conexión: necesitás wifi o datos móviles para iniciar sesión.
+            </div>
+          )}
           {!loginMode ? (
             /* Selección de tipo de usuario */
             <div className="space-y-3">

@@ -161,6 +161,8 @@ model TrabajoAuxilio {
   updatedAt        DateTime @updatedAt
   // Modo prueba (Shift+P): lo cargado en modo prueba se guarda aparte, no cuenta en nada real y no avisa a nadie
   prueba           Boolean  @default(false)
+  // Clave que genera el celular al cargar sin señal: si el envio se repite, no se carga dos veces
+  claveLocal       String?  @unique
 
   @@index([tipo, fecha])
   @@index([cargadoPorId])
@@ -200,6 +202,8 @@ model GastoAuxilio {
   updatedAt        DateTime @updatedAt
   // Modo prueba (Shift+P): lo cargado en modo prueba se guarda aparte, no cuenta en nada real y no avisa a nadie
   prueba           Boolean  @default(false)
+  // Clave que genera el celular al cargar sin señal: si el envio se repite, no se carga dos veces
+  claveLocal       String?  @unique
 
   @@index([fecha])
   @@index([cargadoPorId])

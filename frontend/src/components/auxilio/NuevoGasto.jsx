@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import Modal from '../Modal';
-import { auxilioService } from '../../services/apiServices';
+import { guardarGasto } from '../../utils/sinSenal';
 import { hoy, aNumero, fechaCorta, CATEGORIAS_GASTO } from '../../utils/auxilioFormato';
 import { Opcion, Campo, CAMPO_GRANDE, Progreso, Aviso, Botones } from './Pasos';
 
@@ -38,8 +38,8 @@ const NuevoGasto = ({ isOpen, onClose, onGuardado, ventana, showToast, esAdmin =
     setGuardando(true);
     setError('');
     try {
-      await auxilioService.crearGasto(d);
-      showToast('Gasto guardado', 'success');
+      const r = await guardarGasto(d);
+      showToast(r.pendiente ? 'Sin señal: el gasto quedó guardado en el celular y se envía solo cuando vuelva' : 'Gasto guardado', 'success');
       onClose();
       onGuardado();
     } catch (e) {

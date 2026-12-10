@@ -6,6 +6,8 @@ import { auxilioService } from '../services/apiServices';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useCambios } from '../utils/useCambios';
+import { estaEnLinea } from '../utils/conexion';
+import EstadoSinSenal from '../components/auxilio/EstadoSinSenal';
 import { useModoPrueba, ponerModoPrueba } from '../utils/modoPrueba';
 import { descargarExcelAuxilio, puedeCompartirArchivos, TITULOS_AUXILIO } from '../utils/auxilioExcel';
 import SelectorMes from '../components/auxilio/SelectorMes';
@@ -100,6 +102,13 @@ const AuxilioAdmin = () => {
   // Casi en tiempo real: si un chofer (o el administrador desde otro dispositivo) carga, corrige o borra algo, se refleja en pocos segundos
   const [cambios, setCambios] = useState(0);
   useCambios(() => { cargarTrabajos(true); setCambios((c) => c + 1); }, 4000, true, modoPrueba ? 'prueba' : 'real');
+
+  // Apenas se envia lo que se cargo sin señal, las listas se actualizan solas
+  useEffect(() => {
+    const alEnviar = () => { cargarTrabajos(true); setCambios((c) => c + 1); };
+    window.addEventListener('auxilio-sincronizado', alEnviar);
+    return () => window.removeEventListener('auxilio-sincronizado', alEnviar);
+  }, [cargarTrabajos]);
 
   // Al entrar o salir del modo prueba se recarga todo y se cierra lo que estuviera abierto (nada de lo real se mezcla con lo de prueba)
   const primeraVezModo = useRef(true);
@@ -260,10 +269,12 @@ const AuxilioAdmin = () => {
   const generarExcel = async (e, accion = 'descargar') => {
     if (e && e.preventDefault) e.preventDefault();
     if (!mesExcel) return;
+    // El Excel siempre sale de los datos del servidor: sin señal no se puede generar
+    if (!estaEnLinea()) { showToast('Para generar el Excel necesitás señal', 'error'); return; }
     setExportando(true);
     try {
       const { desde, hasta } = rangoDelMes(mesExcel);
-      const delMes = await auxilioService.trabajos({ tipo, desde, hasta });
+      const delMes = await auxilioService.trabajos({ tipo, desde, hasta }, { sinCache: true });
       if (delMes.length === 0) {
         showToast(`No hay trabajos de ${TITULOS_AUXILIO[tipo].toLowerCase()} en ${nombrePeriodo(mesExcel)}`, 'error');
         return;
@@ -356,6 +367,7 @@ const AuxilioAdmin = () => {
 
   return (
     <div className="auxilio-app ios ios-embed space-y-4 md:space-y-6 pb-24 md:pb-0">
+      <EstadoSinSenal detalle showToast={showToast} />
       {modoPrueba && (
         <div role="status" className="rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="flex-1 min-w-0">

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { TrendingUp, TrendingDown, Wallet, Fuel, FileSpreadsheet } from 'lucide-react';
 import { auxilioService } from '../../services/apiServices';
+import { estaEnLinea } from '../../utils/conexion';
 import SelectorMes from './SelectorMes';
 import { descargarExcelCompleto } from '../../utils/auxilioExcel';
 import {
@@ -81,11 +82,13 @@ const Reportes = ({ ventana, showToast, version = 0 }) => {
 
   // Excel con todo junto del periodo elegido: resumen, seguros, particulares y gastos
   const descargarCompleto = async () => {
+    if (!estaEnLinea()) { showToast?.('Para generar el Excel necesitás señal', 'error'); return; }
     setExportando(true);
     try {
       const r = rango();
+      const sin = { sinCache: true };
       const [trabajos, gastos, config, resumen] = await Promise.all([
-        auxilioService.trabajos(r), auxilioService.gastos(r), auxilioService.config(), auxilioService.reportes(r)
+        auxilioService.trabajos(r, sin), auxilioService.gastos(r, sin), auxilioService.config(sin), auxilioService.reportes(r, sin)
       ]);
       if (trabajos.length === 0 && gastos.length === 0) {
         showToast?.('No hay viajes ni gastos en este período', 'error');

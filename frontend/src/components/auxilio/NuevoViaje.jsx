@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Modal from '../Modal';
 import { auxilioService } from '../../services/apiServices';
+import { guardarViaje } from '../../utils/sinSenal';
 import { hoy, aNumero, importe, fechaCorta } from '../../utils/auxilioFormato';
 import { Opcion, Campo, CAMPO_GRANDE, Progreso, Aviso, Botones } from './Pasos';
 
@@ -66,8 +67,8 @@ const NuevoViaje = ({ isOpen, onClose, onGuardado, ventana, showToast, config = 
     setGuardando(true);
     setError('');
     try {
-      await auxilioService.crearTrabajo({ ...d, peajes: d.peajes === true });
-      showToast('Viaje guardado', 'success');
+      const r = await guardarViaje({ ...d, peajes: d.peajes === true });
+      showToast(r.pendiente ? 'Sin señal: el viaje quedó guardado en el celular y se envía solo cuando vuelva' : 'Viaje guardado', 'success');
       onClose();
       onGuardado();
     } catch (e) {

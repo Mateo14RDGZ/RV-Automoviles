@@ -1,6 +1,6 @@
 // Service Worker para PWA
-const CACHE_NAME = 'rv-automoviles-v12';
-const CACHE_VERSION = '12.0.0';
+const CACHE_NAME = 'rv-automoviles-v13';
+const CACHE_VERSION = '13.0.0';
 
 // Archivos esenciales que se cachearán durante la instalación
 const STATIC_ASSETS = [
@@ -36,6 +36,18 @@ self.addEventListener('install', (event) => {
               return null;
             })
           )
+        );
+      })
+      .then(() => {
+        // Se guardan tambien los archivos de la version actual (los que nombra index.html), para que el servicio de auxilio
+        // abra sin señal desde la primera vez y no recien en la segunda visita.
+        return caches.open(CACHE_NAME).then((cache) =>
+          cache.match('/index.html')
+            .then((respuesta) => (respuesta ? respuesta.text() : ''))
+            .then((html) => {
+              const archivos = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+              return Promise.allSettled(archivos.map((url) => cache.add(url)));
+            })
         );
       })
       .then(() => {

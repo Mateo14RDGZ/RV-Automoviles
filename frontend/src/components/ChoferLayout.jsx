@@ -4,6 +4,7 @@ import { LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { ponerModoPrueba, modoPruebaActivo } from '../utils/modoPrueba';
+import { useCola, colaDe } from '../utils/sinSenal';
 
 // Diseño de los choferes del camion: sin menu lateral, solo la barra superior y la seccion de auxilio.
 const ChoferLayout = () => {
@@ -39,7 +40,10 @@ const ChoferLayout = () => {
     return () => { window.removeEventListener('keydown', handleKeyDown); ponerModoPrueba(false); };
   }, []);
 
+  const cola = useCola();
   const salir = () => {
+    const sinEnviar = colaDe(cola, user?.id).length;
+    if (sinEnviar > 0 && !window.confirm(`Hay ${sinEnviar} ${sinEnviar === 1 ? 'carga' : 'cargas'} sin enviar. Se van a enviar cuando vuelvas a entrar con tu usuario. ¿Cerrar sesión igual?`)) return;
     logout();
     navigate('/login');
   };

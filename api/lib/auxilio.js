@@ -140,6 +140,11 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
   // Modo prueba (Shift+P): vale para el administrador y para los choferes, y solo si la pantalla lo pide (cabecera X-Modo-Prueba).
   // Lo de prueba se guarda aparte, nunca se mezcla con lo real (reportes, Excel, pendientes) y nunca manda avisos a nadie.
   // Cada chofer ve solo su propia prueba; el administrador ve toda la prueba.
+  // Clave de la carga hecha desde el celular (sin señal): si el envio se repite, se devuelve lo ya guardado y no se carga dos veces.
+  const claveDe = (req) => {
+    const c = req.body && typeof req.body.claveLocal === 'string' ? req.body.claveLocal.trim() : '';
+    return /^[A-Za-z0-9_-]{8,64}$/.test(c) ? c : null;
+  };
   const enPrueba = (req) => !!req.user && req.headers['x-modo-prueba'] === '1';
 
   // Solo el administrador y los choferes entran a esta parte
@@ -289,9 +294,27 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       // Un chofer no decide el estado de cobro.
       if (req.user.rol === 'chofer' || datos.cobrado === undefined) datos.cobrado = datos.tipo === 'particular';
       const nombre = await nombreDe(req.user);
-      const trabajo = await prisma.trabajoAuxilio.create({
-        data: { ...datos, fechaCobro: datos.cobrado ? new Date() : null, cargadoPorId: req.user.id, cargadoPorNombre: nombre, prueba: enPrueba(req) }
-      });
+      const clave = claveDe(req);
+      if (clave) {
+        const previo = await prisma.trabajoAuxilio.findUnique({ where: { claveLocal: clave } });
+        if (previo) {
+          if (previo.cargadoPorId !== req.user.id) return res.status(409).json({ error: 'Clave repetida' });
+          return res.status(200).json(mostrarTrabajo(previo)); // ya estaba guardado: no se vuelve a cargar ni a avisar
+        }
+      }
+      let trabajo;
+      try {
+        trabajo = await prisma.trabajoAuxilio.create({
+          data: { ...datos, fechaCobro: datos.cobrado ? new Date() : null, cargadoPorId: req.user.id, cargadoPorNombre: nombre, prueba: enPrueba(req), claveLocal: clave }
+        });
+      } catch (errorCrear) {
+        // Dos envios casi a la vez con la misma clave: gana el primero y el segundo recibe lo ya guardado
+        if (clave && errorCrear && errorCrear.code === 'P2002') {
+          const previo = await prisma.trabajoAuxilio.findUnique({ where: { claveLocal: clave } });
+          if (previo && previo.cargadoPorId === req.user.id) return res.status(200).json(mostrarTrabajo(previo));
+        }
+        throw errorCrear;
+      }
       if (req.user.rol === 'chofer' && !enPrueba(req)) {
         await avisar({ titulo: `Nuevo viaje de ${nombre}`, cuerpo: `${trabajo.matricula} - ${dinero(totalDeTrabajo(trabajo))}` });
       }
@@ -418,9 +441,26 @@ const crearRouterAuxilio = (prisma, opciones = {}) => {
       if (error) return res.status(400).json({ error });
       if (req.user.rol === 'chofer' && estaArchivado(datos.fecha.toISOString())) return res.status(400).json({ error: MENSAJE_ARCHIVADO });
       const nombre = await nombreDe(req.user);
-      const gasto = await prisma.gastoAuxilio.create({
-        data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: nombre, prueba: enPrueba(req) }
-      });
+      const clave = claveDe(req);
+      if (clave) {
+        const previo = await prisma.gastoAuxilio.findUnique({ where: { claveLocal: clave } });
+        if (previo) {
+          if (previo.cargadoPorId !== req.user.id) return res.status(409).json({ error: 'Clave repetida' });
+          return res.status(200).json(mostrarGasto(previo));
+        }
+      }
+      let gasto;
+      try {
+        gasto = await prisma.gastoAuxilio.create({
+          data: { ...datos, cargadoPorId: req.user.id, cargadoPorNombre: nombre, prueba: enPrueba(req), claveLocal: clave }
+        });
+      } catch (errorCrear) {
+        if (clave && errorCrear && errorCrear.code === 'P2002') {
+          const previo = await prisma.gastoAuxilio.findUnique({ where: { claveLocal: clave } });
+          if (previo && previo.cargadoPorId === req.user.id) return res.status(200).json(mostrarGasto(previo));
+        }
+        throw errorCrear;
+      }
       if (req.user.rol === 'chofer' && !enPrueba(req)) {
         const categoria = { gasoil: 'Gasoil', mantenimiento: 'Mantenimiento', neumaticos: 'Neumáticos', peajes: 'Peajes', otros: 'Otros' }[gasto.categoria] || gasto.categoria;
         await avisar({ titulo: `Nuevo gasto de ${nombre}`, cuerpo: `${categoria} - ${dinero(gasto.monto)}` });

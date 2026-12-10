@@ -12,6 +12,7 @@ import ThemeTransitionOverlay from './components/ThemeTransitionOverlay';
 import InstallPWABanner from './components/InstallPWABanner';
 import SplashScreen from './components/SplashScreen';
 import AtajoZoom from './components/AtajoZoom';
+import SincronizadorAuxilio from './components/SincronizadorAuxilio';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import EmpleadoDashboard from './pages/EmpleadoDashboard';
@@ -68,6 +69,7 @@ function App() {
       <ToastProvider>
         <AtajoZoom />
         <AuthProvider>
+          <SincronizadorAuxilio />
           <Router>
             <Routes>
               <Route path="/login" element={<Login />} />

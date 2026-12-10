@@ -1,4 +1,4 @@
-import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import PageTransition from './PageTransition';
@@ -20,6 +20,7 @@ import { useState, useEffect } from 'react';
 import api from '../services/api';
 import { usePolling } from '../utils/usePolling';
 import { ponerModoPrueba, modoPruebaActivo } from '../utils/modoPrueba';
+import ContenidoConConexion from './ContenidoConConexion';
 
 const Layout = () => {
   const { user, logout } = useAuth();
@@ -419,7 +420,7 @@ const Layout = () => {
         <main className="flex-1">
           <div className="py-6 px-4 sm:px-6 lg:px-8">
             <PageTransition>
-              <Outlet />
+              <ContenidoConConexion />
             </PageTransition>
           </div>
         </main>

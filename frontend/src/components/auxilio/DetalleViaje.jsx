@@ -21,6 +21,7 @@ const DetalleViaje = ({ viaje, onClose, esAdmin = false, onEditar, onEliminar, o
   const t = viaje;
   // El chofer puede corregir o borrar sus viajes mientras el administrador no los haya revisado
   const puedeTocar = esAdmin || (!!onEditar && !!t && t.puedeEditarChofer);
+  const sinEnviar = !!t && !!t.pendienteLocal; // cargado sin señal: todavia no esta en el servidor
   return (
     <Modal isOpen={!!t} onClose={onClose} title={t ? `Viaje de ${t.matricula}` : ''} size="max-w-lg" hoja>
       {t && (
@@ -71,7 +72,13 @@ const DetalleViaje = ({ viaje, onClose, esAdmin = false, onEditar, onEliminar, o
             Cargado por {t.cargadoPorNombre}{t.createdAt ? ` el ${cargadoEl(t.createdAt)}` : ''}
           </div>
 
-          {!esAdmin && onEditar && !t.puedeEditarChofer && t.revisado && !t.archivado && (
+          {sinEnviar && (
+            <div className="ios-foot px-1">
+              Este viaje todavía no se envió: está guardado en el celular y se manda solo cuando haya señal.
+            </div>
+          )}
+
+          {!esAdmin && onEditar && !t.puedeEditarChofer && t.revisado && !t.archivado && !sinEnviar && (
             <div className="ios-foot px-1">
               El administrador ya revisó este viaje. Si hay algo para corregir, avisale.
             </div>
@@ -79,7 +86,12 @@ const DetalleViaje = ({ viaje, onClose, esAdmin = false, onEditar, onEliminar, o
 
           {/* Los botones quedan fijos abajo para no tener que deslizar hasta el final */}
           <div className="ios-actions" style={{ flexDirection: 'column' }}>
-            {puedeTocar ? (
+            {sinEnviar ? (
+              <>
+                <button onClick={() => onEliminar(t)} className="ios-btn ios-btn-danger ios-btn-block"><Trash2 className="w-4 h-4" /> Quitar</button>
+                <button onClick={onClose} className="ios-btn ios-btn-plain ios-btn-block">Cerrar</button>
+              </>
+            ) : puedeTocar ? (
               <>
                 <div className="flex gap-3">
                   <button onClick={() => onEditar(t)} className="ios-btn ios-btn-tinted flex-1"><Pencil className="w-4 h-4" /> Editar</button>

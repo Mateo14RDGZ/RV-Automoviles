@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Wallet, FileSpreadsheet, ClipboardCheck, Download, Send, CheckCircle } from 'lucide-react';
 import { auxilioService } from '../../services/apiServices';
+import { estaEnLinea } from '../../utils/conexion';
 import { descargarExcelAuxilio, descargarExcelCompleto, puedeCompartirArchivos } from '../../utils/auxilioExcel';
 import { restarMeses, rangoDelMes, importe, fechaCorta, textoCategoria, nombrePeriodo } from '../../utils/auxilioFormato';
 
@@ -38,17 +39,18 @@ const PanelControl = ({ ventana, config, showToast, onIr, onEditarItem, version 
   useEffect(() => { cargar(); }, [cargar, version]);
 
   const generar = async (clave, tipo, accion) => {
+    if (!estaEnLinea()) { showToast('Para generar el Excel necesitás señal', 'error'); return; }
     setTrabajando(clave + accion);
     try {
       const { desde, hasta } = rangoDelMes(mesPrevio);
       let nombre;
       if (tipo === 'completo') {
         const [trabajos, gastos, resumen] = await Promise.all([
-          auxilioService.trabajos({ desde, hasta }), auxilioService.gastos({ desde, hasta }), auxilioService.reportes({ desde, hasta })
+          auxilioService.trabajos({ desde, hasta }, { sinCache: true }), auxilioService.gastos({ desde, hasta }, { sinCache: true }), auxilioService.reportes({ desde, hasta }, { sinCache: true })
         ]);
         nombre = await descargarExcelCompleto({ trabajos, gastos, resumen, config, periodo: nombrePeriodo(mesPrevio), sufijo: mesPrevio, accion });
       } else {
-        const trabajos = await auxilioService.trabajos({ tipo, desde, hasta });
+        const trabajos = await auxilioService.trabajos({ tipo, desde, hasta }, { sinCache: true });
         nombre = await descargarExcelAuxilio({ tipo, trabajos, config: config[tipo] || {}, mes: mesPrevio, accion });
       }
       if (nombre) showToast(accion === 'compartir' ? 'Excel listo para enviar' : `Excel descargado: ${nombre}`, 'success');

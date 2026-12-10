@@ -1,3 +1,4 @@
+import { borrarCacheDeUsuario } from '../utils/cacheAuxilio';
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/apiServices';
 
@@ -121,6 +122,8 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     authService.logout();
+    // La copia de datos guardada en el telefono (solo del servicio de auxilio) se borra al cerrar sesion
+    if (user?.id !== undefined) borrarCacheDeUsuario(user.id);
     // Limpiar ambos storages
     localStorage.removeItem('token');
     localStorage.removeItem('user');

@@ -5,19 +5,43 @@ import { auxilioService } from '../../services/apiServices';
 import { usePolling } from '../../utils/usePolling';
 import { useCambios } from '../../utils/useCambios';
 import { useModoPrueba, ponerModoPrueba } from '../../utils/modoPrueba';
+import { useCola, colaDe, quitarDeCola, usuarioActual } from '../../utils/sinSenal';
+import EstadoSinSenal from './EstadoSinSenal';
 import ConfirmDialog from '../ConfirmDialog';
 import NuevoViaje from './NuevoViaje';
 import NuevoGasto from './NuevoGasto';
 import DetalleViaje from './DetalleViaje';
 import EditarViaje from './EditarViaje';
 import {
-  mesActualLocal, restarMeses, rangoDelMes, fechaCorta, importe, textoCategoria, nombrePeriodo, mesesActivos
+  mesActualLocal, restarMeses, rangoDelMes, fechaCorta, importe, textoCategoria, nombrePeriodo, mesesActivos, aNumero
 } from '../../utils/auxilioFormato';
 
 const hoyEnPalabras = () => {
   const texto = new Date().toLocaleDateString('es-UY', { weekday: 'long', day: 'numeric', month: 'long' });
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
+
+// Lo que se cargo sin señal y todavia no se envio, con la misma forma que una fila de la lista
+const viajeLocal = (item) => {
+  const c = item.cuerpo || {};
+  const movida = aNumero(c.movida); const kmExtras = aNumero(c.kmExtras); const otros = aNumero(c.otros);
+  return {
+    id: `local-${item.id}`, idLocal: item.id, pendienteLocal: true, estadoLocal: item.estado, errorLocal: item.error,
+    tipo: c.tipo, fecha: c.fecha, matricula: String(c.matricula || '').toUpperCase(), marca: c.marca || '', origen: c.origen || '', destino: c.destino || '',
+    movida, kmExtras, otros, peajes: !!c.peajes, observaciones: c.observaciones || '', total: movida + kmExtras + otros,
+    cargadoPorNombre: 'Vos', createdAt: new Date(item.creadoEn).toISOString(), puedeEditarChofer: false
+  };
+};
+const gastoLocal = (item) => {
+  const c = item.cuerpo || {};
+  return { id: `local-${item.id}`, idLocal: item.id, pendienteLocal: true, estadoLocal: item.estado, errorLocal: item.error, categoria: c.categoria, fecha: c.fecha, monto: aNumero(c.monto), litros: c.litros ? aNumero(c.litros) : null, descripcion: c.descripcion || '' };
+};
+
+const EtiquetaLocal = ({ item }) => (
+  <span className={`ios-badge ${item.estadoLocal === 'error' ? 'ios-badge-orange' : 'ios-badge-blue'} ml-2 align-middle`}>
+    {item.estadoLocal === 'error' ? 'No se pudo enviar' : 'Sin enviar'}
+  </span>
+);
 
 const Esqueleto = () => (
   <div className="ios-group" aria-hidden="true">
@@ -58,6 +82,8 @@ const ChoferInicio = () => {
   const [editando, setEditando] = useState(null);
   const [aBorrar, setABorrar] = useState(null);
   const [lista, setLista] = useState('viajes');
+  const cola = useCola();
+  const miId = usuarioActual()?.id;
 
   useEffect(() => {
     auxilioService.yo().then((d) => {
@@ -79,7 +105,7 @@ const ChoferInicio = () => {
       if (!silencioso) {
         setViajes([]);
         setGastos([]);
-        setErrorCarga(error.message || 'No se pudo cargar. Revisá tu conexión e intentá de nuevo.');
+        setErrorCarga(error.status === undefined ? 'Sin señal y todavía no hay datos guardados en el celular. Conectate una vez para verlos; igual podés cargar viajes y gastos.' : (error.message || 'No se pudo cargar. Revisá tu conexión e intentá de nuevo.'));
       }
     } finally {
       if (!silencioso) setCargando(false);
@@ -93,6 +119,13 @@ const ChoferInicio = () => {
   // Y casi al instante cuando algo cambia (el administrador corrige o borra un viaje, o se carga desde otro dispositivo)
   useCambios(() => cargar(true), 4000, true, modoPrueba ? 'prueba' : 'real');
 
+  // Apenas se envia lo que estaba pendiente, la lista se actualiza sola
+  useEffect(() => {
+    const alEnviar = () => { cargar(true); setDetalle((d) => (d && d.pendienteLocal ? null : d)); };
+    window.addEventListener('auxilio-sincronizado', alEnviar);
+    return () => window.removeEventListener('auxilio-sincronizado', alEnviar);
+  }, [cargar]);
+
   // Al entrar o salir del modo prueba se cierra lo que estuviera abierto (para no guardar algo en el modo equivocado)
   const primeraVezModo = useRef(true);
   useEffect(() => {
@@ -102,8 +135,15 @@ const ChoferInicio = () => {
 
   // Mantiene abierto el detalle con los datos al día (por si el administrador lo revisó)
   useEffect(() => {
-    setDetalle((d) => (d ? viajes.find((v) => v.id === d.id) || null : d));
+    setDetalle((d) => (d && !d.pendienteLocal ? viajes.find((v) => v.id === d.id) || null : d));
   }, [viajes]);
+
+  // Lo cargado sin señal que todavia no se envio (solo de este mes y de este modo) se muestra arriba, con su etiqueta
+  const pendientes = useMemo(() => colaDe(cola, miId).filter((i) => !!i.prueba === !!modoPrueba), [cola, miId, modoPrueba]);
+  const viajesLocales = useMemo(() => pendientes.filter((i) => i.tipo === 'trabajo' && String((i.cuerpo || {}).fecha || '').slice(0, 7) === mes).map(viajeLocal), [pendientes, mes]);
+  const gastosLocales = useMemo(() => pendientes.filter((i) => i.tipo === 'gasto' && String((i.cuerpo || {}).fecha || '').slice(0, 7) === mes).map(gastoLocal), [pendientes, mes]);
+  const listaViajes = [...viajesLocales, ...viajes];
+  const listaGastos = [...gastosLocales, ...gastos];
 
   const meses = useMemo(() => mesesActivos(ventana), [ventana]);
   const indice = meses.indexOf(mes);
@@ -111,6 +151,12 @@ const ChoferInicio = () => {
   const haySiguiente = indice > 0;
 
   const eliminar = async () => {
+    // Un viaje que todavia no se envio solo se quita del celular
+    if (aBorrar.pendienteLocal) {
+      quitarDeCola(aBorrar.idLocal);
+      showToast('Viaje quitado', 'success');
+      return;
+    }
     try {
       await auxilioService.borrarTrabajo(aBorrar.id);
       showToast('Viaje eliminado', 'success');
@@ -145,6 +191,7 @@ const ChoferInicio = () => {
           </div>
         </div>
       )}
+      <EstadoSinSenal showToast={showToast} />
       <div>
         <h1 className="ios-large-title">Bienvenido</h1>
         <p className="ios-sub">{hoyEnPalabras()}</p>
@@ -170,8 +217,8 @@ const ChoferInicio = () => {
       </div>
 
       <div className="ios-seg" role="group" aria-label="Qué ver">
-        <button onClick={() => setLista('viajes')} aria-pressed={lista === 'viajes'}>Viajes <span className="ios-secondary ios-num">{viajes.length}</span></button>
-        <button onClick={() => setLista('gastos')} aria-pressed={lista === 'gastos'}>Gastos <span className="ios-secondary ios-num">{gastos.length}</span></button>
+        <button onClick={() => setLista('viajes')} aria-pressed={lista === 'viajes'}>Viajes <span className="ios-secondary ios-num">{listaViajes.length}</span></button>
+        <button onClick={() => setLista('gastos')} aria-pressed={lista === 'gastos'}>Gastos <span className="ios-secondary ios-num">{listaGastos.length}</span></button>
       </div>
 
       {errorCarga ? (
@@ -179,11 +226,11 @@ const ChoferInicio = () => {
       ) : cargando ? (
         <Esqueleto />
       ) : lista === 'viajes' ? (
-        viajes.length === 0 ? (
+        listaViajes.length === 0 ? (
           <Vacio texto="Todavía no hay viajes este mes" ayuda="Cuando cargues uno, aparece acá." />
         ) : (
           <div className="ios-group">
-            {viajes.map((t) => (
+            {listaViajes.map((t) => (
               <div
                 key={t.id}
                 role="button"
@@ -198,18 +245,18 @@ const ChoferInicio = () => {
                     <span className="ios-headline ios-num whitespace-nowrap">{importe(t.total)}</span>
                   </div>
                   <div className="ios-sub truncate">{t.marca}{t.origen ? ` · ${t.origen}` : ''}{t.destino ? ` → ${t.destino}` : ''}</div>
-                  <div className="ios-foot">{t.tipo === 'seguro' ? 'Seguro' : 'Particular'} · {fechaCorta(t.fecha)}</div>
+                  <div className="ios-foot">{t.tipo === 'seguro' ? 'Seguro' : 'Particular'} · {fechaCorta(t.fecha)}{t.pendienteLocal && <EtiquetaLocal item={t} />}</div>
                 </div>
                 <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--label-3)' }} strokeWidth={2.5} />
               </div>
             ))}
           </div>
         )
-      ) : gastos.length === 0 ? (
+      ) : listaGastos.length === 0 ? (
         <Vacio texto="Todavía no hay gastos este mes" ayuda="Gasoil, peajes y arreglos se cargan con Nuevo gasto." />
       ) : (
         <div className="ios-group">
-          {gastos.map((g) => (
+          {listaGastos.map((g) => (
             <div key={g.id} className="ios-row">
               <div className="flex-1 min-w-0">
                 <div className="flex justify-between items-baseline gap-3">
@@ -218,8 +265,12 @@ const ChoferInicio = () => {
                 </div>
                 <div className="ios-foot truncate">
                   {fechaCorta(g.fecha)}{g.litros ? ` · ${g.litros} litros` : ''}{g.descripcion ? ` · ${g.descripcion}` : ''}
+                  {g.pendienteLocal && <EtiquetaLocal item={g} />}
                 </div>
               </div>
+              {g.pendienteLocal && (
+                <button onClick={() => { quitarDeCola(g.idLocal); showToast('Gasto quitado', 'success'); }} className="ios-btn ios-btn-plain" aria-label={`Quitar el gasto de ${textoCategoria(g.categoria)} sin enviar`}>Quitar</button>
+              )}
             </div>
           ))}
         </div>
